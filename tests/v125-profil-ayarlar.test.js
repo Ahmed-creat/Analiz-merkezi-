@@ -139,10 +139,17 @@ console.log("\n== 7) Sürüm damgası ==");
 {
   const surum = (APP.match(/const PWA_SURUM = "([^"]+)"/) || [])[1] || "";
   const swSite = oku("site/sw.js");
-  const swKok = oku("sw.js");
+  /* v129 — kök sw.js arşive taşındı (arsiv/site-eski-pwa/sw.js); yayın
+     edilen servis çalışanı site/sw.js. Eski kopya silinmedi, arşivde. */
+  const swArsiv = oku("arsiv/site-eski-pwa/sw.js");
   ok("PWA_SURUM v125+", /^v12[5-9]/.test(surum), surum);
   ok("site/sw.js aynı damgayı taşıyor", swSite.includes(surum));
-  ok("kök sw.js aynı damgayı taşıyor", swKok.includes(surum));
+  ok("eski kök sw.js arşivde duruyor (silinmedi)", swArsiv.length > 1000);
+  /* Kök kopya zaten BAYATTI (236 satır; kasa.js/koc.js/mesaj.js yoktu).
+     Yayında olan site/sw.js'tir — 471 satır, tüm modüller ASSETS'te. */
+  ok("yayın sw.js arşiv kopyasından DAHA TAM", swSite.split("\n").length > swArsiv.split("\n").length + 100);
+  ok("yayın sw.js kasa.js + koc.js + mesaj.js içeriyor",
+    /"\.\/kasa\.js"/.test(swSite) && /"\.\/koc\.js"/.test(swSite) && /"\.\/mesaj\.js"/.test(swSite));
 }
 
 // ------------------------------------------------------------

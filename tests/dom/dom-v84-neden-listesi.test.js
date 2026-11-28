@@ -23,7 +23,9 @@ const fs = require("fs"), path = require("path");
 const KOK = path.join(__dirname, "..", "..");
 const APP = fs.readFileSync(path.join(KOK, "site", "app-pwa.js"), "utf8");
 const HTML = fs.readFileSync(path.join(KOK, "site", "index.html"), "utf8");
-const SW_KOK = fs.readFileSync(path.join(KOK, "sw.js"), "utf8");
+/* v129 — kök sw.js ARŞİVE taşındı (arsiv/site-eski-pwa/sw.js).
+   Yayınlanan servis çalışanı site/sw.js. Silinmedi, izlenebilir. */
+const SW_KOK = fs.readFileSync(path.join(KOK, "arsiv", "site-eski-pwa", "sw.js"), "utf8");
 const SW_SITE = fs.readFileSync(path.join(KOK, "site", "sw.js"), "utf8");
 const README = fs.readFileSync(path.join(KOK, "README.md"), "utf8");
 const KARS = fs.readFileSync(path.join(KOK, "docs", "SURUM-KARSILASTIRMA.md"), "utf8");
@@ -72,9 +74,12 @@ ok("okzAnalizKaydet dolu seçimi koruyor", /if \(!secimler\[k\] \|\| sel\.value\
 
 /* ---------- 5) GÜNCEL SİTE ADRESİ ---------- */
 console.log("\n== 5) Depoda güncel adres yazıyor (Netlify değil) ==");
-ok("kök sw.js APP_URL güncel adres", SW_KOK.includes('const APP_URL = "' + CANLI + '/";'),
-  (SW_KOK.match(/const APP_URL = "[^"]+"/) || [""])[0]);
-ok("kök sw.js'te netlify.app YOK", !/netlify\.app/.test(SW_KOK));
+/* v129 — yayınlanan SW site/sw.js; adres dinamik (origin). */
+ok("yayın sw.js APP_URL tanımlı (dinamik origin veya sabit adres)",
+  /const APP_URL = self\.location\.origin/.test(SW_SITE) || SW_SITE.includes('const APP_URL = "' + CANLI + '/";'));
+ok("yayın sw.js'te netlify.app YOK", !/netlify\.app/.test(SW_SITE));
+ok("arşivdeki eski sw.js silinmedi (geri izlenebilir)",
+  /const APP_URL = "https:\/\/analiz-merkezi\.vercel\.app\/";/.test(SW_KOK));
 ok("yayınlanan sw.js site adresini kullanıyor", /const APP_URL = self\.location\.origin \+ "\/";/.test(SW_SITE));
 ok("README güncel adresi veriyor", README.includes(CANLI) && !/netlify\.app/.test(README));
 ok("sürüm karşılaştırması güncel adresi yazıyor", KARS.includes("Uygulamanın güncel adresi") && KARS.includes(CANLI));
