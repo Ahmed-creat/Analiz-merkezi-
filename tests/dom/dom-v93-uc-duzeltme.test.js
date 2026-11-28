@@ -165,9 +165,14 @@ async function ac(state, ayar) {
     const notif = JSON.parse(w.eval("JSON.stringify(state.notifications)"));
     const garanti = notif.filter(n => n.kind === "garanti");
     ok("bildirim üretildi", garanti.length === 1, "adet: " + garanti.length);
-    ok("gövde görev/acil sayısını yazıyor", /görev/.test(garanti[0] && garanti[0].body) && /acil konu/.test(garanti[0] && garanti[0].body),
+    /* v127 — KULLANICI: "bildirimlerde ilk 3 görev ve 'daha fazlası' olsun."
+       Gövde artık sayaç değil, görev listesinin ilk 3 satırını adıyla yazar. */
+    ok("gövde ilk 3 işi adıyla yazıyor", /^1\) /.test(garanti[0] && garanti[0].body),
       garanti[0] && garanti[0].body);
-    ok("en önce yapılacak konu adı var", /Üçgende Alan/.test(garanti[0] && garanti[0].body), garanti[0] && garanti[0].body);
+    ok("gövdede sayaç cümlesi YOK", !/\d+ acil konu/.test(garanti[0] && garanti[0].body),
+      garanti[0] && garanti[0].body);
+    ok("gövde görevler bölümünü işaret ediyor", /Görevler/.test(garanti[0] && garanti[0].body),
+      garanti[0] && garanti[0].body);
     ok("ana sayfada bildirim izni uyarısı çıktı", w.eval("document.body.innerHTML.indexOf('Bekleyen işin var') >= 0"));
     ok("uyarı düğmesi gerçek izin akışına bağlı", w.eval("!!document.querySelector('[data-act=\"toggleNotifPermission\"]')"));
     dom.window.close();

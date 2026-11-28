@@ -129,36 +129,33 @@ console.log("\n== 2) Bildirim garantisi (gerçek fonksiyon koşuyor) ==");
   const yeni = () => ({
     notifications: [],
     memory: {},
-    /* Listedeki satırlar: 2 normal görev · 1 tekrar · 4 acil = 7 iş.
-       Bildirim de tam olarak bunu söylemeli (çift sayım yok). */
+    /* v127 — listede acil konular SATIR SATIR YOK; tekrar TEK satır.
+       7 satır = 2 normal görev + 1 tekrar satırı + 4 başka görev. */
     __liste: [
       { tur: "oku", baslik: "Kitap okuma" },
       { tur: "soru", baslik: "Soru çözümü" },
       { tur: "tekrar", baslik: "Tekrar: Üçgende Alan" },
-      { tur: "kritik", baslik: "Acil: Üçgende Alan" },
-      { tur: "kritik", baslik: "Acil: Vektörler" },
-      { tur: "kritik", baslik: "Acil: Kurtuluş" },
-      { tur: "kritik", baslik: "Acil: Bağlar" }
+      { tur: "kisa", baslik: "Kısa kontrol: Türev" },
+      { tur: "hazirlik", baslik: "Fizik sınavına hazırlık" },
+      { tur: "kart", baslik: "Tekrar kartları: 3 konu" },
+      { tur: "calis", baslik: "Konu çalış" }
     ]
   });
 
   let state = yeni();
   const PAYLASILAN = {};            // aynı cihaz → aynı localStorage
   let ctx = kosum(kod + "\nthis.__isler = bekleyenIsler(); this.__adet = bildirimGarantisi();", { state, _sayac: 0, __store: PAYLASILAN });
-  ok("liste satırları sınıflandı (2 görev · 1 tekrar · 4 acil)",
-    ctx.__isler.gorev === 2 && ctx.__isler.tekrar === 1 && ctx.__isler.acil === 4, JSON.stringify(ctx.__isler));
-  esit("üç sayının toplamı listedeki iş sayısı", ctx.__isler.toplam, state.__liste.length);
-  esit("tek bildirim üretildi", ctx.__adet, 7);
-  esit("bildirim sayısı 1 (spam yok)", state.notifications.length, 1);
+  esit("yalnız gerçek işler bildirildi (7 iş)", ctx.__adet, 7);
+  esit("tek bildirim üretildi", state.notifications.length, 1);
   const b = state.notifications[0] || {};
-  ok("gövdede görev sayısı var", /2 görev/.test(b.body || ""), b.body);
-  ok("gövdede tekrar sayısı var", /1 tekrar/.test(b.body || ""), b.body);
-  ok("gövdede acil konu sayısı var", /4 acil konu/.test(b.body || ""), b.body);
-  ok("en önce yapılacak KONU adları var", /En önce: Üçgende Alan, Vektörler, Kurtuluş\./.test(b.body || ""), b.body);
-  ok("gövdedeki üç sayı listedeki satırları aşmıyor",
-    (Number((/^(\d+) görev/.exec(b.body) || [])[1] || 0) +
-     Number((/(\d+) tekrar/.exec(b.body) || [])[1] || 0) +
-     Number((/(\d+) acil konu/.exec(b.body) || [])[1] || 0)) === state.__liste.length, b.body);
+  /* v127 — bildirim SAYAÇ değil: görev listesinin İLK 3 satırı adıyla yazılır,
+     kalan varsa "daha fazlası: N iş" denir. (Kullanıcı: "17 satırlık bildirim
+     mi olur? ... ilk 3 görev ve daha fazlası olsun.") */
+  ok("gövde ilk 3 işi ADIYLA yazıyor",
+    /^1\) Kitap okuma · 2\) Soru çözümü · 3\) Tekrar: Üçgende Alan ·/.test(b.body || ""), b.body);
+  ok("'daha fazlası' kalanı söylüyor (7 - 3 = 4)", /daha fazlası: 4 iş/.test(b.body || ""), b.body);
+  ok("gövdede sayaç cümlesi YOK", !/\d+ görev ·/.test(b.body || "") && !/\d+ acil konu/.test(b.body || ""), b.body);
+  ok("gövde 4. işi ADIYLA yazmıyor", !/4\) /.test(b.body || ""), b.body);
 
   // aynı gün, aynı içerik → tekrar bildirim YOK
   const oncekiSayi = state.notifications.length;
@@ -166,10 +163,10 @@ console.log("\n== 2) Bildirim garantisi (gerçek fonksiyon koşuyor) ==");
   esit("aynı içerik ikinci kez bildirilmiyor", ctx.__adet, 0);
   esit("bildirim listesi büyümedi", state.notifications.length, oncekiSayi);
 
-  // yeni bir acil konu doğdu → yeniden bildirim (içerik imzası değişti)
-  state.__liste.push({ tur: "kritik", baslik: "Acil: Kalıtım" });
+  // yeni bir iş doğdu → yeniden bildirim (içerik imzası değişti)
+  state.__liste.push({ tur: "kritik", baslik: "Kalıtım hatası" });
   ctx = kosum(kod + "\nthis.__adet = bildirimGarantisi();", { state, _sayac: 20, __store: PAYLASILAN });
-  ok("acil konu artınca yeniden bildirilir", ctx.__adet === 8, String(ctx.__adet));
+  ok("listeye yeni iş eklenince yeniden bildirilir", ctx.__adet === 8, String(ctx.__adet));
   esit("yeni bildirim eklendi", state.notifications.length, 2);
 
   // iş yoksa bildirim yok

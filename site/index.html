@@ -3159,71 +3159,62 @@ window.__amHatirlatmaTelafisi = hatirlatmaTelafisi;
        (supabase/migrations/0010_bildirim_garantisi.sql).
    ============================================================ */
 function bekleyenIsler() {
-  /* v126 — TEK KAYNAK: GÖREV LİSTESİ (gunlukGorevler).
-     KULLANICI: "Görevlerde bildirim geliyor ya bunun görevleri diye onlar
-     yer alacak." ESKİ HATA: gorev = gunlukGorevler().length idi — bu sayı
-     tekrar ve acil satırlarını da içeriyordu, üstüne tekrar ve acil ayrıca
-     ekleniyordu. Sonuç: "7 görev · 1 tekrar · 4 acil" cümlesi 12 iş varmış
-     gibi okunuyordu, oysa listede 7 satır vardı. Ayrıca acil listesi 5 ile
-     sınırlıyken bildirim 8 acil konu diyebiliyordu.
-     YENİ: sayılar listenin satırlarından sayılır →
-       gorev + tekrar + acil = listedeki iş sayısı.
-     Bildirimde ne yazıyorsa listede o var; fazlası ya da eksiği yok. */
-  const b = { gorev: 0, tekrar: 0, acil: 0, acilAdlar: [], tekrarAdlar: [], toplam: 0 };
-  let liste = [];
-  try { liste = gunlukGorevler() || []; } catch (e) { liste = []; }
-  liste.forEach(g => {
-    if (!g) return;
-    const baslik = String(g.baslik || "");
-    const ad = baslik.replace(/^(Tekrar|Acil):\s*/, "").trim();
-    if (g.tur === "tekrar") {
-      b.tekrar++;
-      if (ad && b.tekrarAdlar.length < 3) b.tekrarAdlar.push(ad);
-    } else if (g.tur === "kritik" && /^Acil:/.test(baslik)) {
-      b.acil++;
-      if (ad && b.acilAdlar.length < 3) b.acilAdlar.push(ad);
-    } else {
-      b.gorev++;
-    }
-  });
-  b.toplam = b.gorev + b.tekrar + b.acil;
+  /* v127 — sayaçlar AYRI kaynaklardan (v125 hâli).
+     v126'da buradan görev listesi sayılıyordu; liste artık tekrar/acil
+     konularını satır satır içermediği için sayaçlar kendi kaynağından okunur.
+     Bu sayaçlar yalnız "bekleyen iş var mı" kapısı ve izin bandı içindir;
+     bildirim metni GÖREV LİSTESİNDEN üretilir (aşağıda). */
+  const b = { gorev: 0, tekrar: 0, acil: 0, acilAdlar: [], tekrarAdlar: [] };
+  try { b.gorev = (gunlukGorevler() || []).length; } catch (e) { /* */ }
+  try {
+    const due = dueReviews() || [];
+    b.tekrar = due.length;
+    b.tekrarAdlar = due.slice(0, 3).map(x => splitKey((x && (x.key || x.topicKey)) || "").topic).filter(Boolean);
+  } catch (e) { /* */ }
+  try {
+    const pr = calculatePriority() || [];
+    b.acil = pr.length;
+    b.acilAdlar = pr.slice(0, 3).map(p => (p && p[2] && p[2].topic) || splitKey((p && p[0]) || "").topic).filter(Boolean);
+  } catch (e) { /* */ }
   return b;
 }
 window.__amBekleyenIsler = bekleyenIsler;
 
 function bildirimGarantisi() {
+  /* v127 — KULLANICI: "hani görevler sabit ya diyorum ki o gün ne görev varsa
+     görevler bölümünde o olsun. 17 satırlık bildirim mi olur? Saçmalama
+     bildirimlerde ilk 3 görev ve daha fazlası olsun."
+     ESKİ: bildirim "N görev · N tekrar · N acil konu" diyen bir SAYAÇTI.
+     YENİ: bildirim GÖREV LİSTESİNİN İLK 3 SATIRINI adıyla yazar;
+     kalan varsa "daha fazlası: N iş" der. Görevler sayfası tümünü gösterir. */
   try {
     if (typeof state === "undefined" || !state) return 0;
     if (!Array.isArray(state.notifications)) return 0;
-    const b = bekleyenIsler();
-    const toplam = b.gorev + b.tekrar + b.acil;
-    if (!toplam) return 0;                       // iş yoksa uydurma bildirim yok
-    const imza = [b.gorev, b.tekrar, b.acil, b.acilAdlar.join(","), b.tekrarAdlar.join(",")].join("|");
+    const liste = (gunlukGorevler() || []).filter(g => g && g.baslik);
+    if (!liste.length) return 0;                 // iş yoksa uydurma bildirim yok
+    const ilk3 = liste.slice(0, 3);
+    const kalan = liste.length - ilk3.length;
+    const adlar = ilk3.map(g => String(g.baslik).trim());
+    const imza = [liste.length].concat(adlar).join("|");
     const gun = todayStr();
     const anahtar = "am_garanti_" + gun;
     let m = {};
     try { m = JSON.parse(localStorage.getItem(anahtar) || "{}") || {}; } catch (e) { m = {}; }
     if (m[imza]) return 0;                       // bu içerik bugün zaten bildirildi
-    const parca = [];
-    if (b.gorev) parca.push(b.gorev + " görev");
-    if (b.tekrar) parca.push(b.tekrar + " tekrar");
-    if (b.acil) parca.push(b.acil + " acil konu");
-    let ek = "";
-    if (b.acilAdlar.length) ek = " En önce: " + b.acilAdlar.join(", ") + ".";
-    else if (b.tekrarAdlar.length) ek = " Tekrar: " + b.tekrarAdlar.join(", ") + ".";
+    let govde = adlar.map((a, i) => (i + 1) + ") " + a).join(" · ");
+    if (kalan > 0) govde += " · daha fazlası: " + kalan + " iş";
+    govde += ". Görevler → Bugün Ne Yapmalıyım?";
     /* Başlık sunucudaki vardiya başlığıyla AYNI olmalı: yerel gösterim
-       "aynı başlık 6 saat içinde zaten gösterildi" kapısını kullanıyor.
-       (Kullanıcı 19 Kas'ta aynı içeriği 20:58 push + 21:11 yerel olarak iki kez
-       aldı; başlıklar farklı olduğu için kapı tutmamıştı.) */
+       "aynı başlık 6 saat içinde zaten gösterildi" kapısını kullanıyor. */
     const baslik = new Date().getHours() < 14 ? "Bugün seni bekleyenler" : "Akşam: bugün seni bekleyenler";
     addNotification({
       title: baslik,
-      body: parca.join(" · ") + "." + ek + " Ana sayfa → BUGÜN YAPILACAKLAR.",
+      body: govde,
       kind: "garanti", topicKey: "garanti@" + gun + "@" + imza
     });
     m[imza] = Date.now();
     try { localStorage.setItem(anahtar, JSON.stringify(m)); } catch (e) { /* kota */ }
-    return toplam;
+    return liste.length;
   } catch (e) { return 0; }
 }
 window.__amBildirimGarantisi = bildirimGarantisi;
@@ -4657,21 +4648,18 @@ function gunlukGorevler() {
     ? window.AnalizBKT.konuDurumlari() : {};
   const liste = [];
 
-  /* v126 — KULLANICI: "Görevlerde bildirim geliyor ya bunun görevleri diye
-     onlar yer alacak."
-     ÖLÇÜM: bildirimdeki sayılar bekleyenIsler() → {gorev, tekrar, acil}
-     üzerinden üretiliyor. Ama listede TEKRAR tek satırdı ("N konu tekrar
-     bekliyor"), yani bildirimde 4 tekrar görünürken listede 1 iş vardı.
-     Artık HER TEKRAR KONUSU kendi satırı: bildirimde ne diyorsa listede o var. */
+  /* v127 — KULLANICI: "sakın görevlere de tüm acil konular tekrarlar vb yapma."
+     v126'da her tekrar/acil konusu ayrı satır yapılmıştı; liste şişti.
+     GERİ ALINDI: tekrar TEK satır (kaç konu olduğu yazılı), acil TEK satır. */
   const tekrarlar = ms.rows.filter(r => r.due);
-  tekrarlar.forEach((r, i) => {
+  if (tekrarlar.length) {
     liste.push({
-      id: "tekrar" + i, tur: "tekrar", icon: "refresh-cw", onem: 1,
-      baslik: "Tekrar: " + r.topic,
-      aciklama: (r.lesson ? r.lesson + " · " : "") + "Hafıza tekrarı zamanı geldi",
+      id: "tekrar", tur: "tekrar", icon: "refresh-cw", onem: 1,
+      baslik: tekrarlar.length + " konu tekrar bekliyor",
+      aciklama: tekrarlar.slice(0, 3).map(r => r.topic).join(" · ") + (tekrarlar.length > 3 ? " …" : ""),
       sayfa: "tracking", dugme: "Konu Takibi"
     });
-  });
+  }
 
   // 2) 5 SORULUK TESTLER (ayrı görev — kart/tekrar ile karışmaz)
   //    a) Kısa Kontrol: motor "zamanı geldi" diyorsa
@@ -4775,23 +4763,6 @@ function gunlukGorevler() {
     });
   });
 
-  /* v126 — ACİL KONULAR: bildirimdeki "N acil konu" sayısı
-     calculatePriority() uzunluğudur. Aynı sayı listede birebir karşılanmalı:
-     her acil konu kendi satırı — kırpma YOK. Kırpma olsaydı bildirim
-     "8 acil konu" derken listede 5 satır olurdu; kullanıcı tam da bunu
-     istemedi ("bildirimin görevleri listede yer alacak"). */
-  let acilKonular = [];
-  try { acilKonular = calculatePriority() || []; } catch (e) { acilKonular = []; }
-  acilKonular.forEach((p, i) => {
-    const st = p && p[2] ? p[2] : {};
-    liste.push({
-      id: "acil" + i, tur: "kritik", icon: "alert-circle", onem: 1,
-      baslik: "Acil: " + (st.topic || splitKey(p[0] || "").topic || "konu"),
-      aciklama: (st.lesson ? st.lesson + " · " : "") + "Hata kayıtlarına göre en önce çalışılacak",
-      sayfa: "tracking", dugme: "Çalış"
-    });
-  });
-
   // 4) Nedeni işlenmemiş deneme hataları (motor bu kayıtları saymıyor)
   const nedensiz = (state.exams || []).reduce((a, ex) =>
     a + (ex.errorLogs || []).filter(l => !l.type).length, 0);
@@ -4881,7 +4852,7 @@ function renderTasks(container) {
   const gorevler = gunlukGorevler();
 
   let html = '<div class="top-bar" style="margin-bottom:14px;"><h2 style="font-size:20px;font-weight:700;">' + icon("check-square", 22, "vertical-align:middle;margin-right:6px;color:var(--brand-blue);") + " Günlük Görevler</h2>";
-  /* v126 — rozet sadece SAYI söyler (uydurma sınıflandırma yok). */
+  /* v127 — rozet yalnız SAYI söyler (uydurma sınıflandırma yok). */
   html += '<span class="tagpill ' + (gorevler.length === 0 ? "ok" : "warn") + '">' +
     (gorevler.length === 0 ? "bugünlük bitti" : gorevler.length + " iş bekliyor") + "</span></div>";
 
@@ -4890,8 +4861,7 @@ function renderTasks(container) {
   /* v126 — KULLANICI: "Ya sana saçma cümleler yazma diyorum sen hala ekliyorsun.
      Görevlerde bildirim geliyor ya bunun görevleri diye onlar yer alacak."
      O yüzden "neden değişiyor" ders veren paragraf SİLİNDİ. Ekran konuşmaz,
-     işi gösterir: liste doğrudan bildirimdeki üç sayıdan (görev · tekrar ·
-     acil) üretilir. */
+     işi gösterir: o gün ne iş varsa burada; açıklama cümlesi yok. */
   html += '<div class="bento-card"><h3 style="font-size:15px;font-weight:700;margin-bottom:8px;">Bugün Ne Yapmalıyım?</h3>';
   if (gorevler.length) {
     html += gorevler.map(g => gorevSatirHTML(g)).join("");

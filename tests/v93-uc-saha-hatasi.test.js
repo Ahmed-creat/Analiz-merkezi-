@@ -139,21 +139,18 @@ console.log("\n== 5) Felsefe grafikte kaybolmuyor ==");
 // ------------------------------------------------------------
 console.log("\n== 6) Bildirim garantisi (uygulama) ==");
 {
-  /* v126 — TEK KAYNAK: sayılar GÖREV LİSTESİNDEN (gunlukGorevler) sayılır.
-     Eski hâlde gorev = listenin tamamı, tekrar ve acil ayrıca ekleniyordu →
-     bildirimdeki sayıların toplamı listedeki iş sayısını aşıyordu. Artık
-     dueReviews/calculatePriority dolaylı olarak listenin içinde; çift sayım yok. */
-  ok("bekleyenIsler() tek kaynağı (günlük görev listesi) okuyor",
-    /function bekleyenIsler\(\)[\s\S]{0,900}gunlukGorevler\(\)/.test(HTML) &&
-    /b\.toplam = b\.gorev \+ b\.tekrar \+ b\.acil/.test(HTML));
-  ok("çift sayım kaldırıldı (gorev = listenin tamamı DEĞİL)",
-    !/b\.gorev = \(gunlukGorevler\(\) \|\| \[\]\)\.length/.test(HTML));
+  /* v127 — KULLANICI: "bildirimlerde ilk 3 görev ve 'daha fazlası' olsun."
+     Bildirim artık SAYAÇ değil; doğrudan görev listesinin ilk 3 satırını
+     adıyla yazar. bekleyenIsler() yalnız "bekleyen iş var mı" kapısıdır. */
+  ok("bildirim görev listesinden üretiliyor",
+    /function bildirimGarantisi\(\)[\s\S]{0,600}gunlukGorevler\(\)/.test(HTML));
+  ok("ilk 3 iş adıyla yazılıyor", /const ilk3 = liste\.slice\(0, 3\)/.test(HTML));
+  ok("'daha fazlası' kalanı söylüyor", /daha fazlası: " \+ kalan \+ " iş"/.test(HTML));
   ok("bildirimGarantisi() var", /function bildirimGarantisi\(\)/.test(HTML));
-  ok("iş yoksa bildirim YOK", /if \(!toplam\) return 0;/.test(HTML));
-  ok("içerik imzasıyla tekilleştirme", /const imza = \[b\.gorev, b\.tekrar, b\.acil/.test(HTML));
+  ok("iş yoksa bildirim YOK", /if \(!liste\.length\) return 0;/.test(HTML));
+  ok("içerik imzasıyla tekilleştirme", /const imza = \[liste\.length\]\.concat\(adlar\)/.test(HTML));
   ok("aynı içerik gün içinde tekrar edilmiyor", /if \(m\[imza\]\) return 0;/.test(HTML));
-  ok("üç kaynak tek satırda", /if \(b\.gorev\) parca\.push\(b\.gorev \+ " görev"\);/.test(HTML) &&
-    /if \(b\.tekrar\) parca\.push/.test(HTML) && /if \(b\.acil\) parca\.push/.test(HTML));
+  ok("bildirim gövdesi 3 işi geçmiyor", /if \(i > 3\)|slice\(0, 3\)/.test(HTML));
   ok("motor her dakika çalışıyor (processDueNotifications içinde)",
     /bildirimGarantisi\(\);\s*\n\s*updateBellBadges\(\);/.test(HTML));
   ok("push izni kapalıysa ana sayfada uyarı", /function bildirimIzniBandi\(\)/.test(HTML) &&

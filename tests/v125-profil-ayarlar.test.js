@@ -36,26 +36,23 @@ function ok(ad, kosul, ayrinti) {
 }
 
 // ------------------------------------------------------------
-console.log("\n== 1) Görev listesi = bildirimin görevleri ==");
+console.log("\n== 1) Görev listesi + bildirim metni ==");
 {
-  /* v126 — KULLANICI: "Görevlerde bildirim geliyor ya bunun görevleri diye
-     onlar yer alacak." Bildirimdeki üç sayı (görev · tekrar · acil) ile
-     listedeki işler AYNI kaynaktan gelmeli. */
-  ok("saçma 'değişen kısım / sabit kalan kısım' paragrafı SİLİNDİ",
+  /* v127 — KULLANICI (düzeltme):
+       "sakın görevlere de tüm acil konular tekrarlar vb yapma sakin"
+       "bildirimlerde ilk 3 görev ve 'daha fazlası' olsun"
+     Yani: liste tekrar/acil konularıyla ŞİŞMEZ (tekrar tek satır, acil
+     satırı hiç yok); bildirim sayaç değil, ilk 3 işin ADI + "daha fazlası". */
+  ok("saçma 'değişen kısım / sabit kalan kısım' paragrafı YOK",
     !/Değişen kısım/.test(HTML) && !/Sabit kalan kısım/.test(HTML));
-  ok("'günün işi · çekirdek' uydurma rozet ayrımı SİLİNDİ",
+  ok("'günün işi · çekirdek' uydurma rozet ayrımı YOK",
     !/günün işi/.test(HTML) && !/cekirdekKalan/.test(HTML));
-  ok("bildirimdeki 'tekrar' sayısı listede KONU KONU karşılanıyor",
-    /tekrarlar\.forEach\(\(r, i\) =>/.test(HTML) && /baslik: "Tekrar: " \+ r\.topic/.test(HTML));
-  ok("bildirimdeki 'acil konu' sayısı listede KONU KONU karşılanıyor",
-    /acilKonular\.forEach\(\(p, i\) =>/.test(HTML) && /baslik: "Acil: "/.test(HTML));
-  ok("acil kaynağı bildirimle AYNI fonksiyon (calculatePriority), kırpma yok",
-    /acilKonular = calculatePriority\(\) \|\| \[\]/.test(HTML) &&
-    !/acilKonular[^\n]*slice/.test(HTML));
-  ok("tekrar kaynağı bildirimle AYNI alan (ms.rows due)", /const tekrarlar = ms\.rows\.filter\(r => r\.due\)/.test(HTML));
-  ok("bildirim sayıları listeden sayılıyor (tek kaynak)",
-    /liste = gunlukGorevler\(\) \|\| \[\]/.test(HTML) && /b\.toplam = b\.gorev \+ b\.tekrar \+ b\.acil/.test(HTML) &&
-    !/b\.gorev = \(gunlukGorevler\(\) \|\| \[\]\)\.length/.test(HTML));
+  ok("tekrar TEK satır (konu konu satır YOK)", /baslik: tekrarlar\.length \+ " konu tekrar bekliyor"/.test(HTML));
+  ok("acil konular görev listesine EKLENMİYOR", !/id: "acil"/.test(HTML) && !/"Acil: "/.test(HTML));
+  ok("bildirim ilk 3 görevi adıyla yazıyor", /const ilk3 = liste\.slice\(0, 3\)/.test(HTML) &&
+    /\(i \+ 1\) \+ "\) " \+ a/.test(HTML));
+  ok("bildirimde 'daha fazlası' var", /daha fazlası: " \+ kalan \+ " iş"/.test(HTML));
+  ok("bildirimde sayaç cümlesi YOK (görev · tekrar · acil)", !/parca\.push\(b\.gorev/.test(HTML));
   ok("rozet yalnız SAYI söylüyor", /gorevler\.length \+ " iş bekliyor"/.test(HTML));
 }
 
