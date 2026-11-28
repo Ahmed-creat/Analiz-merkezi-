@@ -739,6 +739,8 @@ select option:checked, select option:hover {
 
 
 /* ===== ÖZEL AÇILIR LİSTE (.dd) — native select popup'ı tema dışı beyaz kalıyor ===== */
+.ayar-grup { display: block; }
+.ayar-baslik { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--text-muted); opacity: 0.75; margin-bottom: 8px; }
 select.dd-native {
   position: absolute !important; left: -9999px !important;
   width: 1px !important; height: 1px !important; min-height: 0 !important;
@@ -1209,91 +1211,88 @@ select.dd-native {
 <!-- ===== AYARLAR (SAĞDAN ÇEKMECE) ===== -->
 <div id="settings-overlay" class="sidebar-overlay" data-act="closeSettings"></div>
 <aside id="settings-drawer" class="settings-drawer">
-  <div class="flex items-center justify-between" style="margin-bottom:20px;">
-    <h3 style="font-size:18px;font-weight:700;"><i data-lucide="settings" style="width:20px;height:20px;vertical-align:middle;margin-right:6px;color:var(--brand-blue);"></i> Ayarlar</h3>
+  <div class="flex items-center justify-between" style="margin-bottom:18px;">
+    <h3 style="font-size:18px;font-weight:700;">Ayarlar</h3>
     <button class="btn btn-ghost" data-act="closeSettings" style="min-height:36px;min-width:36px;padding:6px;"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
   </div>
-  <button class="btn btn-ghost w-full" data-act="openHelp" style="justify-content:flex-start;"><i data-lucide="book-open" style="width:16px;height:16px;"></i> Kullanım Kılavuzu</button>
 
-  <!-- v125 — KULLANICI: "profil bölümünü ayarlara taşı. Profilde hesap, bilgiler,
-       veri bölümleri olsun." Profil artık burada; üç başlık: HESAP · BİLGİLER · VERİ. -->
-  <div class="ayar-grup" data-profil-grup="hesap" style="margin-top:20px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">HESAP</div>
-    <div id="profil-hesap-icerik"></div>
-  </div>
-  <div class="ayar-grup" data-profil-grup="bilgiler" style="margin-top:20px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">BİLGİLER</div>
-    <div id="profil-bilgiler-icerik"></div>
+  <!-- v128 — KULLANICI: "ayarlarda hiç bir yazı olmasın, profesyonel
+       uygulamalarda hiçbiri yok. Ayarlar içi düzeni profesyonelleştir."
+       Kural: başlık + kontrol. Açıklama paragrafı YOK. -->
+  <div class="ayar-grup">
+    <button class="btn btn-ghost w-full" data-act="openProfile" style="justify-content:flex-start;"><i data-lucide="user" style="width:16px;height:16px;"></i> Profil</button>
+    <button class="btn btn-ghost w-full" data-act="openHelp" style="justify-content:flex-start;margin-top:6px;"><i data-lucide="book-open" style="width:16px;height:16px;"></i> Kullanım Kılavuzu</button>
   </div>
 
-  <div style="margin-top:20px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">GERİ BİLDİRİM</div>
-    <!-- v83 — KULLANICI: "Geri bildirim bölümünde düzelt. Hiçbir profesyonel
-         uygulamada veri bildirim kutusu öyle açık durmaz."
-         Eski hâli: Ayarlar her açıldığında boş bir TEXTAREA + "Gönder"
-         düğmesi duruyordu (form ekranı gibi görünüyordu). Artık kapalı bir
-         satır var; yazmak isteyen "Geri bildirim yaz"a basınca açılır.
-         Gönderim yolu aynı: geriBildirimFormGonder(). -->
-    <button class="btn btn-ghost w-full" data-act="geriBildirimAc" id="geri-bildirim-ac" style="justify-content:flex-start;">
-      <i data-lucide="message-square" style="width:16px;height:16px;"></i> Geri bildirim yaz
-    </button>
-    <div id="geri-bildirim-kutu" hidden style="margin-top:8px;">
-      <p class="text-xs text-muted" style="line-height:1.5;margin-bottom:8px;">Bir sorun ya da önerin varsa yaz. Soruyla ilgiliyse soru ekranındaki “Soruda hata mı var?” düğmesini kullan.</p>
-      <textarea id="geri-bildirim-metin" class="input" rows="3" maxlength="1000" placeholder="Örn: Fizik 1.3 havuzundaki 4. sorunun cevabı yanlış görünüyor." style="width:100%;min-height:78px;resize:vertical;font-size:13px;"></textarea>
-      <button class="btn btn-primary w-full" data-act="geriBildirimGonder" style="margin-top:8px;min-height:44px;"><i data-lucide="send" style="width:15px;height:15px;"></i> Geri Bildirimi Gönder</button>
-      <div id="geri-bildirim-sonuc" class="text-xs text-muted" style="margin-top:6px;line-height:1.5;"></div>
-    </div>
-  </div>
-  <div style="margin-top:16px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">SINIF</div>
-    <div class="flex gap-2">
-      <button class="btn btn-ghost w-full grade-btn" data-act="setGrade" data-grade="9" style="flex:1;"><i data-lucide="book-open" style="width:16px;height:16px;"></i> 9. Sınıf</button>
-      <button class="btn btn-ghost w-full grade-btn" data-act="setGrade" data-grade="10" style="flex:1;"><i data-lucide="book-open" style="width:16px;height:16px;"></i> 10. Sınıf</button>
-    </div>
-    <p class="text-xs text-muted" style="margin-top:6px;line-height:1.5;">Her sınıfın verisi ayrı tutulur; sınıf değiştirdiğinde diğerinin kayıtları korunur.</p>
-  </div>
-  <div style="margin-top:16px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">TEMA</div>
+  <div class="ayar-grup" style="margin-top:20px;">
+    <div class="ayar-baslik">GÖRÜNÜM</div>
     <div class="flex gap-2">
       <button class="btn btn-ghost w-full theme-btn" data-act="setTheme" data-theme="light" style="flex:1;"><i data-lucide="sun" style="width:16px;height:16px;"></i> Açık</button>
       <button class="btn btn-ghost w-full theme-btn" data-act="setTheme" data-theme="dark" style="flex:1;"><i data-lucide="moon" style="width:16px;height:16px;"></i> Koyu</button>
     </div>
   </div>
-  <div style="margin-top:20px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">BİLDİRİM</div>
+
+  <div class="ayar-grup" style="margin-top:18px;">
+    <div class="ayar-baslik">SINIF</div>
+    <div class="flex gap-2">
+      <button class="btn btn-ghost w-full grade-btn" data-act="setGrade" data-grade="9" style="flex:1;">9. Sınıf</button>
+      <button class="btn btn-ghost w-full grade-btn" data-act="setGrade" data-grade="10" style="flex:1;">10. Sınıf</button>
+    </div>
+  </div>
+
+  <div class="ayar-grup" style="margin-top:18px;">
+    <div class="ayar-baslik">BİLDİRİM</div>
     <button class="btn btn-ghost w-full" data-act="toggleNotifPermission" style="justify-content:flex-start;"><i data-lucide="bell-ring" style="width:16px;height:16px;"></i> <span id="notif-perm-label">Bildirim İzni İste</span></button>
-    <p id="bildirim-durum" class="text-xs text-muted" style="margin-top:8px;line-height:1.5;">İzin verdiğin an bir deneme bildirimi gelir. Sonrasında gün içinde hatırlatmalar alırsın — uygulama kapalıyken de çalışır.</p>
-    <!-- v62 — CİHAZ UYKUSU UYARISI
-         KULLANICI: "Mesaj için uygulamayı açmam mı gerekiyor?"
-         HAYIR: Android'de push, uygulama kapalıyken Chrome'u kendisi uyandırır.
-         Ama üretici (Samsung/Xiaomi) Chrome'u "uyuyan uygulama" listesine
-         atarsa FCM mesajı cihaza hiç inmez ve TTL dolunca düşer.
-         Ölçüm (16 Kas): 07:35 push 201 aldı, cihazda tek satır bile yok. -->
+    <div id="bildirim-durum" class="text-xs" style="margin-top:8px;opacity:0.7;"></div>
     <p id="bildirim-uyku-notu" class="text-xs" style="margin-top:8px;line-height:1.5;color:var(--text-muted);display:none;">
-      <strong>Cihaz bildirimleri gecikiyorsa:</strong> Ayarlar → Pil → Arka plan kullanım sınırları → <em>Uyuyan uygulamalar</em> / <em>Derin uykudaki uygulamalar</em> listesinden <strong>Chrome</strong>'u çıkar, sonra Ayarlar → Uygulamalar → Chrome → Pil → <em>Kısıtlanmamış</em> seç.
+      <strong>Cihaz bildirimleri gecikiyorsa:</strong> Ayarlar → Pil → Arka plan kullanım sınırları → <em>Uyuyan uygulamalar</em> / <em>Derin uykudaki uygulamalar</em> listesinden <strong>Chrome</strong>'u çıkar.
     </p>
   </div>
-  <div style="margin-top:24px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:10px;">YEDEKLEME</div>
-    <button class="btn btn-ghost w-full" data-act="exportData" style="justify-content:flex-start;"><i data-lucide="download" style="width:16px;height:16px;"></i> Dışa Aktar (.json)</button>
-    <label class="btn btn-ghost w-full" style="justify-content:flex-start;cursor:pointer;margin-top:8px;">
-      <i data-lucide="upload" style="width:16px;height:16px;"></i> İçe Aktar (.json)
+
+  <div class="ayar-grup" style="margin-top:18px;">
+    <div class="ayar-baslik">YEDEKLEME</div>
+    <button class="btn btn-ghost w-full" data-act="exportData" style="justify-content:flex-start;"><i data-lucide="download" style="width:16px;height:16px;"></i> Dışa Aktar</button>
+    <label class="btn btn-ghost w-full" style="justify-content:flex-start;cursor:pointer;margin-top:6px;">
+      <i data-lucide="upload" style="width:16px;height:16px;"></i> İçe Aktar
       <input type="file" accept=".json" class="hidden-file" data-act-change="importData">
     </label>
   </div>
-  <div class="ayar-grup" data-profil-grup="veri" style="margin-top:24px;">
-    <div class="text-xs font-semibold" style="letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">VERİ</div>
-    <div id="profil-veri-icerik"></div>
-    <!-- v125 — KULLANICI: "ayarlardaki silme işlemleri direk hem cihaz hem bulut
-         için olsun. Ayrı ayrı olmasına gerek yok." Tek düğme, tek iş. -->
-    <div class="text-xs text-muted" style="line-height:1.5;margin-bottom:8px;">Silme işlemleri <b>cihazı ve bulutu birlikte</b> kapsar; ayrı seçim yok.</div>
-    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="exams" style="justify-content:flex-start;margin-bottom:8px;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Denemeleri Sil</button>
-    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="questions" style="justify-content:flex-start;margin-bottom:8px;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Soru Bankasını Sil</button>
-    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="books" style="justify-content:flex-start;margin-bottom:8px;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Kitaplığı Sil</button>
-    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="all" style="justify-content:flex-start;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Tüm Verileri Sıfırla (cihaz + bulut)</button>
+
+  <div class="ayar-grup" style="margin-top:18px;">
+    <div class="ayar-baslik">GERİ BİLDİRİM</div>
+    <button class="btn btn-ghost w-full" data-act="geriBildirimAc" id="geri-bildirim-ac" style="justify-content:flex-start;">
+      <i data-lucide="message-square" style="width:16px;height:16px;"></i> Geri bildirim yaz
+    </button>
+    <div id="geri-bildirim-kutu" hidden style="margin-top:8px;">
+      <textarea id="geri-bildirim-metin" class="input" rows="3" maxlength="1000" placeholder="Sorun ya da öneri" style="width:100%;min-height:78px;resize:vertical;font-size:13px;"></textarea>
+      <button class="btn btn-primary w-full" data-act="geriBildirimGonder" style="margin-top:8px;min-height:42px;">Gönder</button>
+      <div id="geri-bildirim-sonuc" class="text-xs text-muted" style="margin-top:6px;line-height:1.5;"></div>
+    </div>
   </div>
-  <div class="text-xs text-muted" style="margin-top:28px;text-align:center;">Sürüm <span id="am-surum">5.1</span><br>Geliştirici: Ahmed İbrahim</div>
+
+  <div class="ayar-grup" style="margin-top:18px;">
+    <div class="ayar-baslik">VERİLERİ SİL</div>
+    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="exams" style="justify-content:flex-start;margin-bottom:6px;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Denemeleri Sil</button>
+    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="questions" style="justify-content:flex-start;margin-bottom:6px;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Soru Bankasını Sil</button>
+    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="books" style="justify-content:flex-start;margin-bottom:6px;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Kitaplığı Sil</button>
+    <button class="btn btn-danger w-full" data-act="confirmReset" data-target="all" style="justify-content:flex-start;"><i data-lucide="trash-2" style="width:16px;height:16px;"></i> Tüm Verileri Sıfırla</button>
+  </div>
+
+  <div class="text-xs text-muted" style="margin-top:28px;text-align:center;">Sürüm <span id="am-surum">5.1</span></div>
 </aside>
+
+<!-- ===== PROFİL (AYRI PENCERE — v128) ===== -->
+<div id="pwa-profile-modal" style="position:fixed;inset:0;z-index:9997;display:none;align-items:center;justify-content:center;background:rgba(10,16,32,0.6);padding:14px;">
+  <div style="width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--bg-elev,#fff);color:var(--text,#16213A);border-radius:18px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div style="font-weight:800;font-size:18px;">Profil</div>
+      <button class="btn btn-ghost" data-act="pwaProfileClose" style="min-height:36px;min-width:36px;padding:6px;"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+    </div>
+    <div id="profil-hesap-icerik"></div>
+    <div id="profil-bilgiler-icerik" style="margin-top:16px;"></div>
+    <div id="profil-veri-icerik" style="margin-top:16px;"></div>
+  </div>
+</div>
 
 <!-- ===== MOBİL ÜST BAR — bildirim + ayarlar YUKARI SOLDA (dikey + yatay mod) ===== -->
 <header class="mobile-topbar">
@@ -2141,7 +2140,9 @@ function cikistaYerelTemizle() {
      "am_geri_bildirim_kuyruk", "am_okz_islenen_v1", "am_bkt_panel_acik",
      // v108 — kurulum işareti ve kilit sarma kaydı da bu cihazdan silinir;
      // aksi hâlde başka hesap "kurulum tamam" sanıp paneli hiç görmez.
-     "am_kurulum_tam_v1", "am_kasa_sarma_v1", "am_kasa_yon_v1"].forEach(function (k) {
+     "am_kurulum_tam_v1", "am_kasa_sarma_v1", "am_kasa_yon_v1",
+     // v128 — takvim gün sabitlemesi de cihazdan silinir.
+     "am_hazirlik_sabit_v1"].forEach(function (k) {
       localStorage.removeItem(k);
     });
     // Sınıf bazlı arşivler (analizmerkezi_v6_g9/g10) + Okulizyon önbellekleri
@@ -3201,9 +3202,10 @@ function bildirimGarantisi() {
     let m = {};
     try { m = JSON.parse(localStorage.getItem(anahtar) || "{}") || {}; } catch (e) { m = {}; }
     if (m[imza]) return 0;                       // bu içerik bugün zaten bildirildi
-    let govde = adlar.map((a, i) => (i + 1) + ") " + a).join(" · ");
-    if (kalan > 0) govde += " · daha fazlası: " + kalan + " iş";
-    govde += ". Görevler → Bugün Ne Yapmalıyım?";
+    /* v128 — KULLANICI: "bildirimde yazı olmasın." Gövde yalnız İŞLERİ söyler;
+       yönlendirme cümlesi, öğüt, nokta yığını yok. */
+    let govde = adlar.map(a => String(a).trim()).join(" · ");
+    if (kalan > 0) govde += " · +" + kalan + " iş";
     /* Başlık sunucudaki vardiya başlığıyla AYNI olmalı: yerel gösterim
        "aynı başlık 6 saat içinde zaten gösterildi" kapısını kullanıyor. */
     const baslik = new Date().getHours() < 14 ? "Bugün seni bekleyenler" : "Akşam: bugün seni bekleyenler";
@@ -3230,17 +3232,11 @@ function bildirimIzniBandi() {
     if (b.gorev + b.tekrar + b.acil === 0) return "";       // bekleyen iş yoksa uyarma
     const t = (typeof bildirimTeshis === "function") ? bildirimTeshis() : { kod: "engelli", metin: "", nasil: "" };
     const duzeltilebilir = (t.kod === "hazir");
-    // İzin hiç istenmemişse ("hazir") teşhis metni boştur → cümleyi biz kurarız.
-    // Reddedilmiş/izin verilemeyen durumda teşhis metni + nasıl düzeltileceği yazılır.
-    const aciklama = duzeltilebilir
-      ? "Görevin, tekrarın ya da acil konun olduğunda buradan haber vereyim. Tek dokunuş yeter."
-      : esc(t.metin || "Bildirimler bu tarayıcıda kapalı.");
     return '<div class="bento-card" style="border-left:4px solid var(--semantic-warning);margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">' +
-      '<div style="flex:1;min-width:200px;font-size:12.5px;line-height:1.5;">' +
-      '<b>Bekleyen işin var ama bildirimler kapalı.</b> ' + aciklama +
-      (t.nasil ? ' <span style="color:var(--text-muted);">' + esc(t.nasil) + '</span>' : '') +
-      '</div>' +
-      (duzeltilebilir ? '<button class="btn btn-primary btn-sm" data-act="toggleNotifPermission">' + icon("bell", 13) + ' Bildirimleri aç</button>' : '') +
+      '<div style="flex:1;min-width:180px;font-size:12.5px;font-weight:600;">Bildirimler kapalı</div>' +
+      (duzeltilebilir
+        ? '<button class="btn btn-primary btn-sm" data-act="toggleNotifPermission">' + icon("bell", 13) + ' Aç</button>'
+        : '<span style="font-size:11.5px;opacity:0.7;">' + esc(t.nasil || "") + '</span>') +
       '</div>';
   } catch (e) { return ""; }
 }
@@ -4048,9 +4044,6 @@ function openSettings() {
   document.getElementById("settings-drawer").classList.add("open");
   document.getElementById("settings-overlay").classList.add("show");
   try { updateBildirimDurum(); } catch (e) {}
-  /* v125 — Profil artık Ayarlar'ın içinde: HESAP · BİLGİLER · VERİ bölümleri
-     çekmece her açıldığında tazelenir (app-pwa.js → profilBolumlerineYaz). */
-  try { if (window.__profilTaze) window.__profilTaze(); } catch (e) { /* */ }
 }
 function closeSettings() { document.getElementById("settings-drawer").classList.remove("open"); document.getElementById("settings-overlay").classList.remove("show"); }
 
@@ -6563,6 +6556,18 @@ function denemeIvmeCumlesi(v) {
    Tek oturum = 1 satır (kullanıcı kuralı: günlük görev listesi şişmesin). */
 const KACIRILAN_PENCERE_GUN = 7;   // kaç gün geriye bakılır
 
+/* v128 — TAKVİM TAŞIYICI KİLİDİ.
+   KULLANICI: "Çalışma takviminin sorunu var. O güne geldiği an takvimden
+   siliniyor sanki."
+   KÖK NEDEN: hazirlikPlani() her çağrıda BUGÜNE göre yeniden hesaplanıyordu;
+   oturum günleri sınav tarihine göre kaydırıldığı için bir gün önce
+   "3 Kasım" yazan blok ertesi gün "4 Kasım"a atlıyor, bazen de tamamen
+   düşüyordu. Kullanıcı "silindi" görüyordu.
+   ÇÖZÜM: bir oturumun günü BİR KEZ atanır ve state.plan.hazirlikSabit
+   içinde saklanır. Sonraki açılışlarda o gün AYNEN korunur; yalnız henüz
+   atanmamış (yeni) oturumlar için gün hesaplanır. Plan artık kaymaz. */
+let _hazirlikSahteBugun = false;   // kacirilanOturumlar geçmişi hesaplarken true
+
 function kacirilanOturumlar() {
   const cikti = [];
   if (typeof hazirlikPlani !== "function") return cikti;
@@ -6599,10 +6604,12 @@ function kacirilanOturumlar() {
     let oGun = [];
     try {
       todayStr = function () { return ds; };
+      _hazirlikSahteBugun = true;          // geçmiş hesap: kilide YAZMA
       oGun = hazirlikPlani().filter(x => x.date === ds);
     } catch (e) {
       oGun = [];
     } finally {
+      _hazirlikSahteBugun = false;
       todayStr = gercekBugun;
     }
     if (!oGun.length) continue;
@@ -6853,6 +6860,43 @@ function hazirlikPlani() {
       });
     }
   });
+
+  /* v128 — GÜN SABİTLEME: oturumun günü BİR KEZ atanır, sonra kaymaz.
+     Yukarıdaki hesap her açılışta "bugüne göre" yeniden yapılıyor; sınav
+     tarihine kalan gün azaldıkça oturum günleri ileri kayıyordu. Sonuç:
+     kullanıcının takviminde 28 Ekim'de duran blok 28 Ekim gelince
+     kayboluyordu ("o güne geldiği an siliniyor").
+     ÇÖZÜM: atanan gün state.plan.hazirlikSabit'e yazılır; sonraki
+     açılışlarda AYNEN kullanılır. Geçmiş bir güne atanmış oturum da
+     silinmez — o günün kaydı olarak kalır (kaçırılan oturum ayrıca
+     "bugüne aktarıldı" satırıyla görünür). */
+  try {
+    if (!_hazirlikSahteBugun) {
+      /* NOT: sabitleme state'te DEĞİL, ayrı anahtarda tutulur. Çıkışta state
+         sıfırlanıp localStorage temizlenince bu anahtar da silinir; aksi hâlde
+         saveState() çıkıştan sonra boş kaydı geri yazıyordu (v51 çıkış testi). */
+      const SABIT_ANAHTAR = "am_hazirlik_sabit_v1";
+      let sabit = {};
+      try { sabit = JSON.parse(localStorage.getItem(SABIT_ANAHTAR) || "{}") || {}; } catch (e) { sabit = {}; }
+      const gruplar = {};
+      kayitlar.forEach(k => { (gruplar[k.examId] = gruplar[k.examId] || []).push(k); });
+      Object.keys(gruplar).forEach(examId => {
+        const dizi = gruplar[examId].slice().sort((a, b) => (a.ds < b.ds ? -1 : a.ds > b.ds ? 1 : 0));
+        dizi.forEach((k, i) => {
+          const anahtar = examId + "#" + i;
+          if (sabit[anahtar]) k.ds = sabit[anahtar];      // atanmış gün korunur
+          else sabit[anahtar] = k.ds;                     // ilk atama: yaz
+        });
+      });
+      // Artık var olmayan oturumların pini temizlenir (sınav silindi / konu azaldı).
+      Object.keys(sabit).forEach(anahtar => {
+        const examId = anahtar.split("#")[0];
+        if (!gruplar[examId]) delete sabit[anahtar];
+      });
+      /* İlk atama diske yazılır: bir sonraki açılış aynı günleri bulsun. */
+      try { localStorage.setItem(SABIT_ANAHTAR, JSON.stringify(sabit)); } catch (e) { /* kota */ }
+    }
+  } catch (e) { /* sabitleme başarısızsa eski davranış */ }
 
   // v98 — aynı sınavın oturum sırası (deneme etiketinde "2/6" görünsün)
   const siraMap = {};

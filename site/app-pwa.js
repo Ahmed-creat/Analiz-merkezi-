@@ -1,4 +1,4 @@
-const PWA_SURUM = "v127-bildirim-ilk3";
+const PWA_SURUM = "v128-profil-takvim";
 /* G-12 — Ayarlar altındaki "Sürüm 5.1" ELLE yazılıydı ve yayın sürümünden
    kopmuştu (v78 yayında ama ekranda 5.1). Etiket artık PWA_SURUM'dan gelir. */
 function surumEtiketiYaz() {
@@ -578,11 +578,20 @@ function authZorunluAc() {
 function authMsgYaz(t, hata) { const el = document.getElementById("pwa-auth-msg"); if (el) { el.textContent = t; el.style.color = hata ? "#E11D48" : "#16A34A"; } }
 
 // ---- 3b) PROFİL PENCERESİ: hesap (Supabase) + Okulizyon bağlantısı ----
-/* v125 — ARTIK BOŞ BİR TAM EKRAN PENCERE KURULMUYOR.
-   Profil, Ayarlar çekmecesinin içinde üç bölüm olarak yaşıyor
-   (index.html: profil-hesap-icerik / profil-bilgiler-icerik / profil-veri-icerik).
-   Fonksiyon adı korunuyor: eski çağrı yerleri kırılmasın; işi "hiçbir şey". */
-function buildProfileModal() { /* v125: ayrı profil penceresi YOK */ }
+/* v128 — Profil kabı artık index.html'de duruyor (#pwa-profile-modal).
+   Eski çağrı yerleri kırılmasın diye fonksiyon korunuyor: kap yoksa kurar. */
+function buildProfileModal() {
+  if (document.getElementById("pwa-profile-modal")) return;
+  const m = document.createElement("div");
+  m.id = "pwa-profile-modal";
+  m.style.cssText = "position:fixed;inset:0;z-index:9997;display:none;align-items:center;justify-content:center;background:rgba(10,16,32,0.6);padding:14px;";
+  m.addEventListener("click", function (e) { if (e.target === m) closeProfileModal(); });
+  m.innerHTML = '<div style="width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--bg-elev,#fff);color:var(--text,#16213A);border-radius:18px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,0.35);">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;"><div style="font-weight:800;font-size:18px;">Profil</div>' +
+    '<button class="btn btn-ghost" data-act="pwaProfileClose" style="min-height:36px;min-width:36px;padding:6px;">✕</button></div>' +
+    '<div id="profil-hesap-icerik"></div><div id="profil-bilgiler-icerik" style="margin-top:16px;"></div><div id="profil-veri-icerik" style="margin-top:16px;"></div></div>';
+  document.body.appendChild(m);
+}
 /* v125 — KULLANICI: "profil bölümünü ayarlara taşı. Profilde hesap, bilgiler,
    veri bölümleri olsun."
    ÖNCE: ayrı bir "Profil" penceresi (tam ekran modal) vardı; Ayarlar ile iki
@@ -591,19 +600,22 @@ function buildProfileModal() { /* v125: ayrı profil penceresi YOK */ }
    Eski tam ekran pencere KALDIRILDI; açılmayı bekleyen kod yolu kalmasın diye
    closeProfileModal yalnız ayarları kapatır (aynı işlev, tek yer). */
 function openProfileModal() {
-  // Mobilde açık kalan DAHA sayfası / yan menü çekmecesi arkada kalmasın
+  /* v128 — KULLANICI: "boşver profil ayarlarda olmasın eskisi gibi olsun."
+     Profil yeniden AYRI pencere (index.html: #pwa-profile-modal). */
   try {
     if (typeof closeMoreSheet === "function") closeMoreSheet();
     if (window.matchMedia && window.matchMedia("(max-width: 1023px)").matches && typeof toggleSidebar === "function") toggleSidebar(false);
   } catch (e) {}
   buildAuthModal();
   renderProfileModal();
-  try { if (typeof openSettings === "function") openSettings(); } catch (e) { /* */ }
+  const m = document.getElementById("pwa-profile-modal");
+  if (m) m.style.display = "flex";
   setTimeout(function () { try { okzKuyrukCek(false); } catch (e) {} }, 250);
   if (window.lucide && lucide.createIcons) lucide.createIcons();
 }
 function closeProfileModal() {
-  try { if (typeof closeSettings === "function") closeSettings(); } catch (e) { /* */ }
+  const m = document.getElementById("pwa-profile-modal");
+  if (m) m.style.display = "none";
 }
 function profilAvatarHarfleri() {
   const ad = String((state && state.user && state.user.name) || (currentUser && currentUser.email) || "").trim();
@@ -611,9 +623,11 @@ function profilAvatarHarfleri() {
   const harf = (parcalar[0] ? parcalar[0][0] : "?") + (parcalar[1] ? parcalar[1][0] : "");
   return harf.toLocaleUpperCase("tr-TR");
 }
-/* v125 — Ayarlar açıldığında bu çağrılır. ÖNCEKİ sürüm "pencere açık mı" diye
-   bakıyordu; pencere kaldırıldığı için hiç tazelemezdi. Artık her zaman yazar. */
-window.__profilTaze = function () { try { renderProfileModal(); } catch (e) { /* */ } };
+/* v128 — Profil penceresi açıksa tazelenir (kayıt/giriş sonrası). */
+window.__profilTaze = function () {
+  const m = document.getElementById("pwa-profile-modal");
+  if (m && m.style.display === "flex") { try { renderProfileModal(); } catch (e) { /* */ } }
+};
 // ============================================================
 // v42 — OKULİZYON İL / İLÇE / OKUL LİSTELERİ (SABİT DEĞİL)
 // KULLANICI: "Okulizyon bilgileri de sabit olmasın. Şehir, ilçe ve okullar
@@ -1486,133 +1500,103 @@ function kasaKurtarmaTiklandi() {
    ÖNEMLİ: Artık tam ekran "Profil" penceresi YOK. Aynı bilgi iki yerde
    durmaz; tek yerden yönetilir.
    ============================================================ */
+/* v128 — PROFİL: SADE DÜZEN, AÇIKLAMA CÜMLESİ YOK.
+   KULLANICI: "uygulamada ayarlarda, profilde hiç bir yazı olmasın
+   bildirimde yazı olmasın profesyonel uygulamalarda hiçbiri yok.
+   Ve düzen de çok kötü. Ayarlar içi ve profil içi düzenini profesyonelleştir."
+   Kural: başlık + alan + düğme. Öğüt/açıklama paragrafı YOK. */
 function profilBolumlerineYaz() {
   if (!state.settings) state.settings = {};
   const s = state.settings.okulizyon ? state.settings.okulizyon : (state.settings.okulizyon = {});
   const st = okzStore();
+  const kart = (baslik, ic) =>
+    '<div style="border:1px solid var(--border-card);border-radius:14px;padding:14px;margin-bottom:12px;">' +
+    (baslik ? '<div style="font-size:11px;font-weight:800;letter-spacing:0.08em;opacity:0.55;margin-bottom:10px;">' + baslik + '</div>' : '') +
+    ic + '</div>';
 
   /* ---------- HESAP ---------- */
   const hesap = document.getElementById("profil-hesap-icerik");
   if (hesap) {
-    const satir = currentUser
-      ? '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#1D4ED8,#38BDF8);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 auto;">' + escHtml(profilAvatarHarfleri()) + '</div><div style="min-width:0;"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(currentUser.email || "hesap") + '</div><div style="font-size:11.5px;color:#16A34A;font-weight:600;">☁ Yedek açık</div></div></div>'
-      : '<div style="font-size:12.5px;opacity:0.8;margin-bottom:10px;line-height:1.5;">Giriş yapılmadı — veriler yalnız bu cihazda duruyor.</div>';
-    let h = satir;
-    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
-    h += currentUser
-      ? '<button data-act="pwaAuth" class="btn btn-ghost btn-sm" style="border:1px solid var(--border-card);">Çıkış Yap</button><button data-act="syncNow" class="btn btn-ghost btn-sm" style="border:1px solid var(--border-card);">Şimdi Yedekle</button>'
-      : '<button data-act="pwaAuth" class="btn btn-primary btn-sm">Giriş Yap / Kayıt Ol</button>';
-    h += '</div>';
-    h += '<div style="font-size:11px;opacity:0.65;margin-top:8px;line-height:1.45;">Giriş yapınca verilerin cihazların arasında eşitlenir.</div>';
-    /* v125 — Bildirim durumu TEK yerde ve DÜRÜST: cihaza gerçekten ulaştı mı?
-       (v63 kontratı: düğme yok, durum satırı var. pushTeshisYaz doldurur.) */
-    h += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-card);font-size:11.5px;line-height:1.6;">';
-    h += '<b>Bildirimler</b><div id="pwa-push-durum" style="margin-top:4px;opacity:0.85;">kontrol ediliyor…</div>';
-    h += '</div>';
+    let h = "";
     if (currentUser) {
-      h += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-card);">';
-      h += '<button data-act="iletisim" style="background:none;border:0;padding:0;font-size:11.5px;color:#1D4ED8;text-decoration:underline;cursor:pointer;margin-right:14px;">Bize ulaş</button>';
-      h += '<button data-act="hesapSil" style="background:none;border:0;padding:0;font-size:11.5px;color:#DC2626;text-decoration:underline;cursor:pointer;">Hesabımı ve tüm verilerimi kalıcı sil</button>';
-      h += '</div>';
+      h += '<div style="display:flex;align-items:center;gap:11px;">' +
+        '<div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#1D4ED8,#38BDF8);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 auto;font-size:14px;">' + escHtml(profilAvatarHarfleri()) + '</div>' +
+        '<div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escHtml(currentUser.email || "hesap") + '</div>' +
+        '<div style="font-size:11.5px;color:#16A34A;font-weight:600;margin-top:2px;">Yedek açık</div></div></div>';
+    } else {
+      h += '<button data-act="pwaAuth" class="btn btn-primary w-full" style="min-height:44px;">Giriş Yap / Kayıt Ol</button>';
     }
-    hesap.innerHTML = h;
+    if (currentUser) {
+      h += '<div style="display:flex;gap:8px;margin-top:12px;">' +
+        '<button data-act="syncNow" class="btn btn-ghost btn-sm" style="flex:1;border:1px solid var(--border-card);">Yedekle</button>' +
+        '<button data-act="pwaAuth" class="btn btn-ghost btn-sm" style="flex:1;border:1px solid var(--border-card);">Çıkış Yap</button></div>';
+    }
+    hesap.innerHTML = kart("HESAP", h);
   }
 
-  /* ---------- BİLGİLER (Okulizyon kimliği + sınıf + ad) ---------- */
+  /* ---------- BİLGİLER ---------- */
   const bilgiler = document.getElementById("profil-bilgiler-icerik");
   if (bilgiler) {
-    const inp = (k, label, ph) => '<label style="font-size:11.5px;opacity:0.8;">' + label + '<input id="okz-' + k + '" value="' + escHtml(s[k] || "") + '" placeholder="' + ph + '" autocapitalize="characters" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid var(--border-card);background:var(--bg,#F6F8FC);color:inherit;font-size:13.5px;margin-top:3px;' + (k === "ad" ? "text-transform:uppercase;font-weight:600;" : "") + '"></label>';
-    const sel = (k, label, opts) => '<label style="font-size:11.5px;opacity:0.8;">' + label + '<select id="okz-' + k + '" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid var(--border-card);background:var(--bg,#F6F8FC);color:inherit;font-size:13.5px;margin-top:3px;">' + opts.map(o => '<option' + ((s[k] || opts[0]) === o ? " selected" : "") + '>' + escHtml(o) + "</option>").join("") + "</select></label>";
+    const alan = 'width:100%;box-sizing:border-box;padding:10px 11px;border-radius:10px;border:1px solid var(--border-card);background:var(--bg,#F6F8FC);color:inherit;font-size:13.5px;';
+    const inp = (k, label, ph) => '<label style="font-size:11px;font-weight:600;opacity:0.6;display:block;margin-bottom:8px;">' + label +
+      '<input id="okz-' + k + '" value="' + escHtml(s[k] || "") + '" placeholder="' + ph + '" autocapitalize="characters" style="' + alan + 'margin-top:4px;' + (k === "ad" ? "text-transform:uppercase;font-weight:600;" : "") + '"></label>';
+    const sel = (k, label, opts) => '<label style="font-size:11px;font-weight:600;opacity:0.6;display:block;margin-bottom:8px;">' + label +
+      '<select id="okz-' + k + '" style="' + alan + 'margin-top:4px;">' + opts.map(o => '<option' + ((s[k] || opts[0]) === o ? " selected" : "") + '>' + escHtml(o) + '</option>').join("") + "</select></label>";
 
-    let h = '';
-    h += '<div style="font-size:11.5px;opacity:0.72;margin-bottom:10px;line-height:1.5;">Okulizyon bilgilerin bir kez girilir; sınav sonuçların <b>kendiliğinden</b> çekilir. Bu bilgiler olmadan sonuçlar getirilemez.</div>';
-    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">';
-    h += inp("ad", "AD SOYAD (BÜYÜK HARF)", "AHMET YILMAZ");
-    h += inp("okulNo", "OKUL NO", "1234");
-    h += sel("sinif", "SINIF", ["9", "10", "11", "12"]);
+    let h = "";
+    h += inp("ad", "AD SOYAD", "AHMET YILMAZ");
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' + inp("okulNo", "OKUL NO", "1234") + sel("sinif", "SINIF", ["9", "10", "11", "12"]) + "</div>";
     h += okzSecim("il", "İL", "il", s.ilkodu || "", s.il || "");
     h += okzSecim("ilce", "İLÇE", "ilce", s.ilcekodu || "", s.ilce || "");
     h += okzSecim("okulAdi", "OKUL", "okul", s.kurumkodu || "", s.okulAdi || "");
-    h += '<div id="okz-liste-hata" style="display:none;grid-column:1 / -1;font-size:11.5px;line-height:1.45;color:#B45309;"></div>';
-    h += '<div style="grid-column:1 / -1;"><button data-act="okzListeYenile" style="background:none;border:0;padding:0;font-size:11.5px;text-decoration:underline;color:#2563EB;cursor:pointer;">Listeyi yenile</button></div>';
-    /* v125 — KULLANICI (madde 4): "Okulizyon çekimi otomatik olmuyor mu? Neden
-       kilidi açmak gereksin ki? WhatsApp gibi mesajlar gidip gelirken şifre
-       istemiyor sonuçta."
-       DOĞRU SORU. Okulizyon şifresi YALNIZ Okulizyon'un kendi girişi için
-       gerekir; uygulamanın kilidiyle ilgisi yoktur. Bu kutu artık "şifre
-       gerektiğinde" görünür ve YALNIZ o çekim için kullanılır. */
-    h += '<label style="font-size:11.5px;opacity:0.8;grid-column:1 / -1;">OKULİZYON ŞİFRESİ (yalnız Okulizyon isterse)<input id="okz-sifre" type="password" autocomplete="off" value="" placeholder="Boş bırakabilirsin" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid var(--border-card);background:var(--bg,#F6F8FC);color:inherit;font-size:13.5px;margin-top:3px;"><span style="display:block;font-size:10.5px;opacity:0.75;margin-top:3px;line-height:1.4;">Çekim bitince silinir. Uygulamaya girişini etkilemez.</span></label>';
-    h += '</div>';
-    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
-    h += '<button data-act="okzSaveBilgi" class="btn btn-primary btn-sm">Bilgileri Kaydet</button>';
-    h += '<button data-act="okzSimdiCek" class="btn btn-ghost btn-sm" style="border:1px solid var(--border-card);">Şimdi dene</button>';
-    h += '<button data-act="pwaOkz" class="btn btn-ghost btn-sm" style="border:1px solid var(--border-card);">Okulizyon sonuçları</button>';
-    h += '</div>';
+    h += '<div id="okz-liste-hata" style="display:none;font-size:11.5px;line-height:1.45;color:#B45309;margin-bottom:6px;"></div>';
+    h += '<label style="font-size:11px;font-weight:600;opacity:0.6;display:block;margin-bottom:10px;">OKULİZYON ŞİFRESİ' +
+      '<input id="okz-sifre" type="password" autocomplete="off" value="" placeholder="Yalnız gerekiyorsa" style="' + alan + 'margin-top:4px;"></label>';
+    h += '<button data-act="okzSaveBilgi" class="btn btn-primary w-full" style="min-height:42px;">Kaydet</button>';
+    h += '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">' +
+      '<button data-act="okzSimdiCek" class="btn btn-ghost btn-sm" style="flex:1;border:1px solid var(--border-card);">Şimdi çek</button>' +
+      '<button data-act="pwaOkz" class="btn btn-ghost btn-sm" style="flex:1;border:1px solid var(--border-card);">Okulizyon sonuçları</button></div>';
     const OKZ_AMBER = ["giris-yok", "bos", "sifre-gerekli", "bilgi-yok", "eslesme-yok", "bekliyor", "elle"];
     const durumRenk = !st.durum ? "#6B7280" : (st.durum.kod === "ok" ? "#16A34A" : (OKZ_AMBER.indexOf(st.durum.kod) >= 0 ? "#B45309" : "#E11D48"));
-    h += '<div style="margin-top:9px;font-size:11.5px;line-height:1.45;color:' + durumRenk + ';">'
-       + '<b>Son çekim:</b> '
-       + (st.durum ? escHtml(okzZaman(st.durum.zaman)) + " — " + escHtml(st.durum.mesaj) : "henüz denenmedi")
-       + (st.sonCekim ? '<br><span style="opacity:0.75;">Son otomatik çekim: ' + escHtml(okzZaman(Date.parse(st.sonCekim) || 0)) + '</span>' : "")
-       + '</div>';
-    /* v42 — İl/ilçe/okul listeleri okulizyon-liste uç noktasından gelir. */
-    bilgiler.innerHTML = h;
+    h += '<div style="margin-top:10px;font-size:11.5px;line-height:1.45;color:' + durumRenk + ';">' +
+      (st.durum ? escHtml(okzZaman(st.durum.zaman)) + " — " + escHtml(st.durum.mesaj) : "Henüz çekilmedi") + "</div>";
+    h += '<button data-act="okzListeYenile" style="background:none;border:0;padding:0;margin-top:10px;font-size:11.5px;text-decoration:underline;color:#2563EB;cursor:pointer;">Listeyi yenile</button>';
+    bilgiler.innerHTML = kart("OKULİZYON", h);
     try { sifreGozleriKur(bilgiler); } catch (e) { console.warn("Şifre gözü:", e); }
     try { okzSecimYukle(s); } catch (e) { /* */ }
   }
 
-  /* ---------- VERİ: kilidin DURUMU, tek cümlelik doğru anlatım ---------- */
+  /* ---------- VERİ (kasa durumu) ---------- */
   const veri = document.getElementById("profil-veri-icerik");
   if (veri) {
     const kd = (typeof kasaDurumu === "function") ? kasaDurumu() : { acik: false, var: false };
-    /* v125 — KULLANICI (madde 5): "Açıkken ad soyad, sınav sonuçları, hedef,
-       plan, konu takibi ve kitaplar bu cihazda şifrelenir; sunucu yalnız anlamsız
-       harf görür. Şifren sunucuya hiç gitmez. Bunun gibi cümleler olmayacak
-       demedim mi? Bunu WhatsApp'ta olduğu gibi sadece şifreli olduğunu kimsenin
-       görmediğini yaz."
-
-       Eski cümleler teknik anlatımdı (AES, "anlamsız harf", "şifren gitmez").
-       YENİ: tek cümle, WhatsApp benzetmesi, sade dil. Teknik ayrıntı YOK. */
-    const acikMi = kd.acik;
-    /* v125 — DÜRÜSTLÜK KORUNUR: kilit kapalıysa gizlenmez, açıkça yazar.
-       Kullanıcı yalnız TEKNİK cümleleri istemedi; "durum ne" bilgisi kalır.
-       Dil WhatsApp benzetmesiyle sade. */
-    let h = '';
-    h += '<div style="font-size:12.5px;line-height:1.55;margin-bottom:10px;">'
-      + '<b style="color:' + (acikMi ? "#16A34A" : "#DC2626") + ';">'
-      + (acikMi ? "AÇIK — verilerin şifreli"
-                : (kd.var ? "KİLİTLİ — bu cihazda açılması gerekiyor"
-                          : "KAPALI — verilerin şifreli değil")) + '</b><br>'
-      + (acikMi
-          ? "WhatsApp'taki mesajlar gibi: içeriği yalnız sen görürsün, kimse okuyamaz."
-          : (kd.var
-              ? "Kayıtların kilitli duruyor; açmak için giriş şifren gerekiyor. WhatsApp da yeni bir telefonda bir kez anahtar ister — sonra bir daha sormaz."
-              : "Verilerini kilitleyerek WhatsApp'taki gibi koruyabilirsin: içeriği yalnız sen görürsün, kimse okuyamaz."))
-      + '</div>';
-    if (!acikMi) {
-      h += '<input id="am-kasa-yeni" type="password" autocomplete="new-password" placeholder="' + (kd.var ? "Giriş şifren" : "Yeni giriş şifresi (en az 6 karakter)") + '" style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:9px;border:1px solid var(--border-card);background:var(--bg,#F6F8FC);color:inherit;font-size:13.5px;margin-bottom:8px;">';
-      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
+    const alan = 'width:100%;box-sizing:border-box;padding:10px 11px;border-radius:10px;border:1px solid var(--border-card);background:var(--bg,#F6F8FC);color:inherit;font-size:13.5px;';
+    let h = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">' +
+      '<span style="font-size:13px;font-weight:700;color:' + (kd.acik ? "#16A34A" : "#DC2626") + ';">' +
+      (kd.acik ? "Açık" : (kd.var ? "Kilitli" : "Kapalı")) + '</span>' +
+      '<span style="width:9px;height:9px;border-radius:50%;background:' + (kd.acik ? "#16A34A" : "#DC2626") + ';flex:0 0 auto;"></span></div>';
+    if (!kd.acik) {
+      h += '<input id="am-kasa-yeni" type="password" autocomplete="new-password" placeholder="' + (kd.var ? "Giriş şifresi" : "Yeni şifre (en az 6 karakter)") + '" style="' + alan + 'margin-bottom:8px;">';
       h += kd.var
-        ? '<button data-act="kasaAcKutu" class="btn btn-primary btn-sm">Kilidi aç</button>'
-        : '<button data-act="kasaKur" class="btn btn-primary btn-sm">Kilitle</button>';
-      h += '<button data-act="kasaKurtar" class="btn btn-ghost btn-sm" style="border:1px solid var(--border-card);">12 kelimelik anahtarla aç</button>';
-      h += '</div>';
+        ? '<button data-act="kasaAcKutu" class="btn btn-primary w-full" style="min-height:42px;">Kilidi aç</button>'
+        : '<button data-act="kasaKur" class="btn btn-primary w-full" style="min-height:42px;">Kilitle</button>';
+      h += '<button data-act="kasaKurtar" class="btn btn-ghost w-full" style="margin-top:8px;border:1px solid var(--border-card);">12 kelimelik anahtarla aç</button>';
       h += '<div id="am-kasa-not" style="display:none;font-size:11.5px;line-height:1.45;margin-top:8px;"></div>';
     } else {
-      /* v125 — KULLANICI: "WhatsApp'ta olduğu gibi hep şifreli kalır, neden
-         açıp kapatsın ki." "Kilitle" düğmesi KALDIRILDI: basınca anahtar
-         siliniyor ve her açılışta şifre soruluyordu. */
-      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;">';
-      h += '<button data-act="kasaKurtarma" class="btn btn-ghost btn-sm" style="border:1px solid var(--border-card);">12 kelimelik anahtarı indir</button>';
-      h += '</div>';
+      h += '<button data-act="kasaKurtarma" class="btn btn-ghost w-full" style="border:1px solid var(--border-card);">12 kelimelik anahtarı indir</button>';
     }
-    h += '<div style="font-size:10.5px;opacity:0.65;margin-top:9px;line-height:1.45;">Giriş şifresini unutursan verin açılamaz; 12 kelimelik anahtarını güvenli bir yerde tut.</div>';
-    veri.innerHTML = h;
+    h += '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-card);font-size:11.5px;">' +
+      '<span style="opacity:0.55;font-weight:700;font-size:10.5px;letter-spacing:0.06em;">BİLDİRİMLER</span>' +
+      '<div id="pwa-push-durum" style="margin-top:3px;opacity:0.85;">kontrol ediliyor…</div></div>';
+    if (currentUser) {
+      h += '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-card);">' +
+        '<button data-act="iletisim" style="background:none;border:0;padding:0;font-size:11.5px;color:#1D4ED8;text-decoration:underline;cursor:pointer;margin-right:14px;">Bize ulaş</button>' +
+        '<button data-act="hesapSil" style="background:none;border:0;padding:0;font-size:11.5px;color:#DC2626;text-decoration:underline;cursor:pointer;">Hesabı sil</button></div>';
+    }
+    veri.innerHTML = kart("VERİ", h);
     try { sifreGozleriKur(veri); } catch (e) { console.warn("Şifre gözü:", e); }
   }
 
-  /* Bildirim durumu satırı Ayarlar'da ayrıca çizilir (index.html: #bildirim-durum).
-     Profildeki kopya kaldırıldı: aynı bilgi iki yerde durmaz. */
   try { if (typeof pushTeshisYaz === "function") pushTeshisYaz(); } catch (e) { /* */ }
 }
 

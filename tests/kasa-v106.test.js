@@ -134,8 +134,11 @@ globalThis.localStorage = {
     ok("kasa kilitli durumu Türkçe açıklanıyor", /"kasa-kilitli":/.test(APP));
 
     // arayüz — v125: profil Ayarlar'ın içine taşındı, bölüm adı "VERİ"
-    ok("ayarlarda VERİ bölümü var (profil buraya taşındı)", /profil-veri-icerik/.test(APP) && /data-profil-grup="veri"/.test(oku("site/index.html")));
-    ok("kasa kapalıyken DÜRÜST uyarı yazıyor (gizlenmiyor)", /KAPALI — verilerin şifreli değil/.test(APP));
+    /* v128 — profil yeniden AYRI pencere; kasa durumu orada. */
+    ok("veri/kasa bölümü profilde var", /profil-veri-icerik/.test(APP) && /id="profil-veri-icerik"/.test(oku("site/index.html")));
+    /* v128 — "hiç bir yazı olmasın" kuralı: uzun dürüstlük cümlesi yerine
+       kısa durum etiketi (Kapalı / Kilitli / Açık) yazılır. Yalan söylenmez. */
+    ok("kasa kapalıyken DÜRÜST durum yazıyor (gizlenmiyor)", /"Kapalı"/.test(APP) && /kd\.acik/.test(APP));
     /* v125 — KULLANICI: "Bunun gibi cümleler olmayacak demedim mi?"
        Teknik anlatım (AES/anahtar türetme/"anlamsız harf") arayüzden kalktı. */
     /* Yalnız KULLANICIYA GİDEN metin ölçülür; kod yorumları (blok dahil) serbest. */

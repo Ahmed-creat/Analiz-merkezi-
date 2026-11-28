@@ -145,7 +145,9 @@ console.log("\n== 4) KURULUMUN TEK YOLU + DÜRÜST DURUM ==");
   ok("profildeki düğme de aynı yolu kullanıyor", /const r = await kasaKurVeAnahtar\(sifre\);/.test(APP));
   /* v125 — metin sadeleşti (kullanıcı: teknik cümle istemiyorum) ama
      DÜRÜSTLÜK aynı: kilit yoksa kırmızı çerçevede açıkça yazar. */
-  ok("kasa bölümü kurulmamışsa KIRMIZI uyarı yazıyor", /KAPALI — verilerin şifreli değil/.test(APP));
+  /* v128 — kullanıcı "hiç bir yazı olmasın" dedi: uzun cümle yerine KISA
+     durum etiketi. Uyarı gizlenmiyor, kırmızıyla "Kapalı" yazıyor. */
+  ok("kasa bölümü kurulmamışsa KIRMIZI durum yazıyor", /"Kapalı"/.test(APP) && /#DC2626/.test(APP));
   ok("çekim başında da uyarı veriliyor (sessiz geçilmiyor)", /Kilit kurulu değil: sınav sonuçların sunucuda düz metin duruyor/.test(APP));
   ok("kasa.js gerçek şifreleme yapıyor (AES-GCM + PBKDF2)", /AES-GCM/.test(KASA) && /PBKDF2/.test(KASA) && /310000/.test(KASA));
 }

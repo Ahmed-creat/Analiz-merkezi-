@@ -72,15 +72,18 @@ window.__bildirimler = function () { return JSON.parse(JSON.stringify(state.noti
   const b = (window.__bildirimler() || [])[0] || {};
   const govde = String(b.body || "");
   ok("bildirim üretildi", !!govde, "adet: " + adet);
-  ok("gövde ilk 3 işi ADIYLA yazıyor", /1\) .+ · 2\) .+ · 3\) /.test(govde), govde);
+  /* v128 — metin sadeleşti: numara ve nokta yok, yalnız iş adları + "+N iş". */
+  ok("gövde ilk 3 işi ADIYLA yazıyor",
+    String(liste[0].baslik).trim() === govde.split(" · ")[0] || govde.indexOf(String(liste[0].baslik).trim()) >= 0, govde);
+  ok("gövde 3 iş adı + kalan sayısı formatında", /^([^·]+ · ){2}[^·]+/.test(govde), govde);
   ok("ilk iş listedeki ilk satır", govde.indexOf(String(liste[0].baslik).replace(/[()]/g, "")) >= 0 ||
     govde.indexOf(String(liste[0].baslik)) >= 0, govde);
-  ok("'daha fazlası' kalanı söylüyor", liste.length > 3 ? /daha fazlası: \d+ iş/.test(govde) : true, govde);
+  ok("kalan sayısı yazılı", liste.length > 3 ? /\+\d+ iş$/.test(govde) : true, govde);
   if (liste.length > 3) {
-    const m = /daha fazlası: (\d+) iş/.exec(govde);
-    ok("daha fazlası sayısı doğru", m && Number(m[1]) === liste.length - 3, "govde: " + govde);
+    const m = /\+(\d+) iş$/.exec(govde);
+    ok("kalan sayısı doğru", m && Number(m[1]) === liste.length - 3, "govde: " + govde);
   }
-  ok("gövdede 4. iş ADI geçmiyor", liste.length <= 3 || govde.indexOf("4) ") < 0, govde);
+  ok("gövde en çok 3 iş adı taşıyor", govde.split(" · ").length <= 4, govde);
   ok("sayaç cümlesi YOK", !/\\d+ görev · /.test(govde) && !/\\d+ acil konu/.test(govde), govde);
 
   console.log("\n== 3) Ekranda ders veren cümle yok ==");

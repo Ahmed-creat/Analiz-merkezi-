@@ -49,9 +49,10 @@ console.log("\n== 1) Görev listesi + bildirim metni ==");
     !/günün işi/.test(HTML) && !/cekirdekKalan/.test(HTML));
   ok("tekrar TEK satır (konu konu satır YOK)", /baslik: tekrarlar\.length \+ " konu tekrar bekliyor"/.test(HTML));
   ok("acil konular görev listesine EKLENMİYOR", !/id: "acil"/.test(HTML) && !/"Acil: "/.test(HTML));
+  /* v128 — numara/nokta yok; gövde yalnız iş adları + "+N iş". */
   ok("bildirim ilk 3 görevi adıyla yazıyor", /const ilk3 = liste\.slice\(0, 3\)/.test(HTML) &&
-    /\(i \+ 1\) \+ "\) " \+ a/.test(HTML));
-  ok("bildirimde 'daha fazlası' var", /daha fazlası: " \+ kalan \+ " iş"/.test(HTML));
+    /adlar\.map\(a => String\(a\)\.trim\(\)\)\.join/.test(HTML));
+  ok("bildirimde kalan sayısı var", /\+ kalan \+ " iş"/.test(HTML));
   ok("bildirimde sayaç cümlesi YOK (görev · tekrar · acil)", !/parca\.push\(b\.gorev/.test(HTML));
   ok("rozet yalnız SAYI söylüyor", /gorevler\.length \+ " iş bekliyor"/.test(HTML));
 }
@@ -75,8 +76,9 @@ console.log("\n== 3) Silme: cihaz + bulut TEK iş ==");
   ok("bulut başarısızsa sessiz kalmıyor", /Buluta yazılamadı — bağlantı gelince tekrar dene/.test(HTML));
   ok("bulut başarılıysa tek cümle: 'cihaz ve bulut birlikte'", /cihaz ve bulut birlikte\./.test(HTML));
   ok("giriş yoksa dürüst: bulut kopyası yok", /giriş yapılmadığı için bulut kopyası yok/.test(HTML));
-  ok("arayüzde 'ayrı ayrı' iş yok (tek açıklama)", /Silme işlemleri <b>cihazı ve bulutu birlikte<\/b> kapsar; ayrı seçim yok\./.test(HTML));
-  ok("tüm veri düğmesi kapsamı adında yazıyor", /Tüm Verileri Sıfırla \(cihaz \+ bulut\)/.test(HTML));
+  /* v128 — KULLANICI: "ayarlarda, profilde hiç bir yazı olmasın." */
+  ok("silme açıklama paragrafı YOK (tek düğme, tek iş)", !/Silme işlemleri/.test(HTML));
+  ok("tüm veri düğmesi sade ad taşıyor", /Tüm Verileri Sıfırla/.test(HTML) && !/Tüm Verileri Sıfırla \(cihaz/.test(HTML));
 }
 
 // ------------------------------------------------------------
@@ -97,28 +99,35 @@ console.log("\n== 4) Okulizyon çekimi kilide TAKILMIYOR ==");
 console.log("\n== 5) Sade dil: WhatsApp benzetmesi, teknik cümle yok ==");
 {
   ok("WhatsApp benzetmesi kullanıcı metninde var", /WhatsApp/.test(APP_METIN));
-  ok("'kimse okuyamaz' güven cümlesi var", /kimse okuyamaz/.test(APP_METIN));
+  ok("kasa metni tek kelimeye indi (öğüt yok)", /"Kapalı"/.test(APP) && !/kimse okuyamaz/.test(APP_METIN));
   ok("'bu cihazda şifrelenir ... sunucu' teknik anlatımı YOK", !/bu cihazda şifrelenir/.test(APP_METIN) && !/sunucu yalnız anlamsız harf görür/.test(APP_METIN));
   ok("'Şifren sunucuya hiç gitmez' cümlesi YOK", !/sunucuya hiç gitmez/.test(APP_METIN));
   ok("'anahtar türetmek için kullanılır' cümlesi YOK", !/anahtar türetmek için kullanılır/.test(APP_METIN));
-  ok("DÜRÜST durum korunuyor: kilit yoksa kırmızı çerçevede yazar", /KAPALI — verilerin şifreli değil/.test(APP));
-  ok("kilitli durum da dürüst", /KİLİTLİ — bu cihazda açılması gerekiyor/.test(APP));
-  ok("WhatsApp 'yeni telefonda bir kez' benzetmesi", /WhatsApp da yeni bir telefonda bir kez anahtar ister/.test(APP));
+  ok("DÜRÜST durum korunuyor: kilit yoksa kırmızı yazar", /"Kapalı"/.test(APP) && /#DC2626/.test(APP));
+  ok("kilitli durum da dürüst", /"Kilitli"/.test(APP));
+  ok("teknik cümle geri gelmedi", !/AES|sunucu anlamsız harf|şifren sunucuya hiç gitmez/.test(APP));
   ok("kurulum paneli de sade: 'WhatsApp gibi'", /WhatsApp gibi/.test(APP));
 }
 
 // ------------------------------------------------------------
 console.log("\n== 6) Profil AYARLARIN içinde: HESAP · BİLGİLER · VERİ ==");
 {
-  ok("profil için üç bölüm kabı var", /data-profil-grup="hesap"/.test(HTML) && /data-profil-grup="bilgiler"/.test(HTML) && /data-profil-grup="veri"/.test(HTML));
+  /* v128 — profil yeniden AYRI pencere; üç bölüm kabı orada. */
+  ok("profil penceresinde üç bölüm kabı var", /id="pwa-profile-modal"/.test(HTML) &&
+    /id="profil-hesap-icerik"/.test(HTML) && /id="profil-bilgiler-icerik"/.test(HTML) && /id="profil-veri-icerik"/.test(HTML));
   ok("HESAP içerik kabı", /id="profil-hesap-icerik"/.test(HTML));
   ok("BİLGİLER içerik kabı", /id="profil-bilgiler-icerik"/.test(HTML));
   ok("VERİ içerik kabı", /id="profil-veri-icerik"/.test(HTML));
   ok("üçü de tek fonksiyondan yazılıyor", /function profilBolumlerineYaz\(\)/.test(APP));
-  ok("Ayarlar açılınca bölümler tazeleniyor", /if \(window\.__profilTaze\) window\.__profilTaze\(\)/.test(HTML));
+  ok("profil açılınca bölümler tazeleniyor", /function openProfileModal\(\)[\s\S]{0,400}renderProfileModal\(\)/.test(APP));
   /* Kök neden: iki ayrı yer (profil penceresi + ayarlar) aynı bilgiyi tutuyordu. */
-  ok("ayrı tam ekran profil penceresi AÇILMIYOR", !/m\.style\.display = "flex"/.test(APP.slice(APP.indexOf("function openProfileModal"), APP.indexOf("function closeProfileModal") + 200)));
-  ok("profil aç → Ayarlar açılıyor", /function openProfileModal\(\)[\s\S]{0,900}openSettings\(\)/.test(APP));
+  /* v128 — KULLANICI: "boşver profil ayarlarda olmasın eskisi gibi olsun."
+     Profil yeniden AYRI pencere. */
+  ok("profil ayrı pencere olarak AÇILIYOR",
+    /function openProfileModal\(\)[\s\S]{0,500}#?pwa-profile-modal[\s\S]{0,200}display = "flex"/.test(APP) ||
+    /function openProfileModal\(\)[\s\S]{0,700}display = "flex"/.test(APP));
+  ok("profil aç → Ayarlar AÇILMIYOR (ayrı pencere)",
+    !/function openProfileModal\(\)[\s\S]{0,900}openSettings\(\)/.test(APP));
   ok("Hesap silme + bize ulaş HESAP bölümünde (KVKK m.7 / m.13 KORUNDU)", /data-act="hesapSil"/.test(APP) && /data-act="iletisim"/.test(APP));
   ok("Okulizyon kimliği BİLGİLER bölümünde", /okzSecim\("il"/.test(APP) && /profil-bilgiler-icerik/.test(APP));
   ok("veri kilidi VERİ bölümünde", /profil-veri-icerik/.test(APP) && /data-act="kasaKur"/.test(APP));

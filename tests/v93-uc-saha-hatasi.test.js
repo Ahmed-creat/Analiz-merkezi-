@@ -145,7 +145,8 @@ console.log("\n== 6) Bildirim garantisi (uygulama) ==");
   ok("bildirim görev listesinden üretiliyor",
     /function bildirimGarantisi\(\)[\s\S]{0,600}gunlukGorevler\(\)/.test(HTML));
   ok("ilk 3 iş adıyla yazılıyor", /const ilk3 = liste\.slice\(0, 3\)/.test(HTML));
-  ok("'daha fazlası' kalanı söylüyor", /daha fazlası: " \+ kalan \+ " iş"/.test(HTML));
+  /* v128 — metin kısaldı: " · +N iş" (yönlendirme cümlesi yok). */
+  ok("'daha fazlası' kalanı söylüyor", /\+ kalan \+ " iş"/.test(HTML));
   ok("bildirimGarantisi() var", /function bildirimGarantisi\(\)/.test(HTML));
   ok("iş yoksa bildirim YOK", /if \(!liste\.length\) return 0;/.test(HTML));
   ok("içerik imzasıyla tekilleştirme", /const imza = \[liste\.length\]\.concat\(adlar\)/.test(HTML));

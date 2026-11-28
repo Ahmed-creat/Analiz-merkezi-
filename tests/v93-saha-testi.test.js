@@ -151,11 +151,15 @@ console.log("\n== 2) Bildirim garantisi (gerçek fonksiyon koşuyor) ==");
   /* v127 — bildirim SAYAÇ değil: görev listesinin İLK 3 satırı adıyla yazılır,
      kalan varsa "daha fazlası: N iş" denir. (Kullanıcı: "17 satırlık bildirim
      mi olur? ... ilk 3 görev ve daha fazlası olsun.") */
+  /* v128 — KULLANICI: "bildirimde yazı olmasın." Gövde yalnız iş adları +
+     kalan sayısı; numara, nokta, yönlendirme cümlesi yok. */
   ok("gövde ilk 3 işi ADIYLA yazıyor",
-    /^1\) Kitap okuma · 2\) Soru çözümü · 3\) Tekrar: Üçgende Alan ·/.test(b.body || ""), b.body);
-  ok("'daha fazlası' kalanı söylüyor (7 - 3 = 4)", /daha fazlası: 4 iş/.test(b.body || ""), b.body);
+    /^Kitap okuma · Soru çözümü · Tekrar: Üçgende Alan/.test(b.body || ""), b.body);
+  ok("kalan iş sayısı yazılı (7 - 3 = 4)", /\+4 iş$/.test(b.body || ""), b.body);
   ok("gövdede sayaç cümlesi YOK", !/\d+ görev ·/.test(b.body || "") && !/\d+ acil konu/.test(b.body || ""), b.body);
-  ok("gövde 4. işi ADIYLA yazmıyor", !/4\) /.test(b.body || ""), b.body);
+  ok("gövdede öğüt/yönlendirme cümlesi YOK",
+    !/Görevler →/.test(b.body || "") && !/Ana sayfa/.test(b.body || ""), b.body);
+  ok("gövde 4. işi ADIYLA yazmıyor", !/Kalıtım/.test(b.body || "") && !/Kısa kontrol/.test(b.body || ""), b.body);
 
   // aynı gün, aynı içerik → tekrar bildirim YOK
   const oncekiSayi = state.notifications.length;

@@ -165,15 +165,15 @@ async function ac(state, ayar) {
     const notif = JSON.parse(w.eval("JSON.stringify(state.notifications)"));
     const garanti = notif.filter(n => n.kind === "garanti");
     ok("bildirim üretildi", garanti.length === 1, "adet: " + garanti.length);
-    /* v127 — KULLANICI: "bildirimlerde ilk 3 görev ve 'daha fazlası' olsun."
-       Gövde artık sayaç değil, görev listesinin ilk 3 satırını adıyla yazar. */
-    ok("gövde ilk 3 işi adıyla yazıyor", /^1\) /.test(garanti[0] && garanti[0].body),
-      garanti[0] && garanti[0].body);
-    ok("gövdede sayaç cümlesi YOK", !/\d+ acil konu/.test(garanti[0] && garanti[0].body),
-      garanti[0] && garanti[0].body);
-    ok("gövde görevler bölümünü işaret ediyor", /Görevler/.test(garanti[0] && garanti[0].body),
-      garanti[0] && garanti[0].body);
-    ok("ana sayfada bildirim izni uyarısı çıktı", w.eval("document.body.innerHTML.indexOf('Bekleyen işin var') >= 0"));
+    /* v127/v128 — KULLANICI: "bildirimlerde ilk 3 görev ve 'daha fazlası' olsun"
+       + "bildirimde yazı olmasın". Gövde yalnız İŞ ADLARINI söyler:
+       sayaç cümlesi, öğüt, yönlendirme YOK. */
+    const gv = String((garanti[0] && garanti[0].body) || "");
+    ok("gövde iş adlarını yazıyor", /Kitap oku/.test(gv), gv);
+    ok("gövdede sayaç cümlesi YOK", !/\d+ acil konu/.test(gv) && !/\d+ görev ·/.test(gv), gv);
+    ok("gövdede yönlendirme/öğüt cümlesi YOK", !/Görevler →/.test(gv) && !/Ana sayfa/.test(gv), gv);
+    /* v128 — bant metni kısaldı ("Bildirimler kapalı"); düğme aynı kalıyor. */
+    ok("ana sayfada bildirim izni uyarısı çıktı", w.eval("document.body.innerHTML.indexOf('Bildirimler kapalı') >= 0"));
     ok("uyarı düğmesi gerçek izin akışına bağlı", w.eval("!!document.querySelector('[data-act=\"toggleNotifPermission\"]')"));
     dom.window.close();
   }
@@ -261,10 +261,11 @@ async function ac(state, ayar) {
         value: Object.assign(function Notification() {}, { permission: "default", requestPermission: function () { return Promise.resolve("default"); } }) }); } catch (e) { return ""; }
       return bildirimIzniBandi();
     })()`);
-    ok("izin istenmemişken bant çıkıyor", /Bekleyen işin var/.test(metin));
+    ok("izin istenmemişken bant çıkıyor", /Bildirimler kapalı/.test(metin));
     ok("\"Bildirimler kapalı\" iki kez YAZMIYOR",
       (String(metin).match(/Bildirimler kapalı/gi) || []).length <= 1, String(metin).slice(0, 160));
-    ok("ne yapacağını söylüyor", /haber vereyim|Bildirimleri aç/.test(metin));
+    /* v128 — bant artık tek satır: "Bildirimler kapalı" + "Aç" düğmesi. */
+    ok("ne yapacağını söylüyor", /data-act="toggleNotifPermission"/.test(metin) && />\s*Aç\s*</.test(metin));
     dom.close ? null : null;
     dom.window.close();
   }
