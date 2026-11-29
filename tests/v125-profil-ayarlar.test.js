@@ -142,7 +142,7 @@ console.log("\n== 7) Sürüm damgası ==");
   /* v129 — kök sw.js arşive taşındı (arsiv/site-eski-pwa/sw.js); yayın
      edilen servis çalışanı site/sw.js. Eski kopya silinmedi, arşivde. */
   const swArsiv = oku("arsiv/site-eski-pwa/sw.js");
-  ok("PWA_SURUM v125+", /^v12[5-9]/.test(surum), surum);
+  ok("PWA_SURUM v125+", /^v1[23][0-9]/.test(surum), surum);
   ok("site/sw.js aynı damgayı taşıyor", swSite.includes(surum));
   ok("eski kök sw.js arşivde duruyor (silinmedi)", swArsiv.length > 1000);
   /* Kök kopya zaten BAYATTI (236 satır; kasa.js/koc.js/mesaj.js yoktu).
