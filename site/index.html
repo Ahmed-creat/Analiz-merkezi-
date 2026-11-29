@@ -3474,6 +3474,46 @@ function notifyBrowser(title, body) {
 //   4) Kullanıcı dokunuşu kaybolmuş             → requestPermission bir
 //      "user gesture" içinde çağrılmalı; bu yüzden await'siz çağırıyoruz
 // ------------------------------------------------------------
+/* v131 — KULLANICI: "İyide mobilde yok ki."
+   ÖLÇÜM: Engellenmiş kullanıcıya "adres çubuğundaki kilit simgesi" deniyordu.
+   Bu MASAÜSTÜ yoludur. Mobilde adres çubuğunda öyle bir kilit simgesi YOKTUR.
+   Artık cihaza göre YALNIZ o cihazın gerçek yolu yazılır. */
+function cihazTuru() {
+  const ua = String((typeof navigator !== "undefined" && navigator.userAgent) || "");
+  if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
+  if (/Android/i.test(ua)) return "android";
+  return "masaustu";
+}
+function uygulamaKurulu() {
+  try {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      navigator.standalone === true;
+  } catch (e) { return false; }
+}
+function bildirimNasilAc() {
+  const t = cihazTuru();
+  if (t === "ios") {
+    /* iOS'ta tarayıcı içinde yol YOK; izin yalnız sistem ayarlarından verilir. */
+    return {
+      metin: "iPhone bildirim iznini tarayıcıdan vermiyor.",
+      nasil: "Ayarlar → Bildirimler → Analiz Merkezi → Bildirimlere İzin Ver."
+    };
+  }
+  if (t === "android") {
+    /* Kurulu uygulamada izin Chrome'a değil UYGULAMAYA bağlıdır. */
+    return {
+      metin: "Bildirimler bu cihazda kapalı.",
+      nasil: uygulamaKurulu()
+        ? "Telefon Ayarlar → Uygulamalar → Analiz Merkezi → Bildirimler → İzin ver."
+        : "Chrome'da ⋮ → Ayarlar → Site ayarları → Bildirimler → bu adres → İzin ver."
+    };
+  }
+  return {
+    metin: "Bildirimler bu cihazda kapalı.",
+    nasil: "Adres çubuğundaki kilit simgesi → Site ayarları → Bildirimler → İzin ver → sayfayı yenile."
+  };
+}
+
 function bildirimTeshis() {
   const ua = String(navigator.userAgent || "");
   const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -3496,13 +3536,8 @@ function bildirimTeshis() {
     };
   }
   if (Notification.permission === "denied") {
-    return {
-      kod: "engelli",
-      metin: "Bildirimler bu site için kapalı. Açmak için:",
-      nasil: "Bilgisayar: adres çubuğundaki kilit simgesi → Site ayarları → Bildirimler → İzin ver → sayfayı yenile. " +
-        "Android: ⋮ → Ayarlar → Site ayarları → Bildirimler → bu site → İzin ver. " +
-        "iPhone: uygulama Ana Ekrana eklendiyse Ayarlar → Bildirimler → Analiz Merkezi → İzin Ver."
-    };
+    const y = bildirimNasilAc();
+    return { kod: "engelli", metin: y.metin, nasil: y.nasil };
   }
   return { kod: "hazir", metin: "", nasil: "" };
 }
@@ -3562,7 +3597,7 @@ function requestNotifPermission() {
     updateNotifPermLabel();
     if (p !== "granted") {
       const m = p === "denied"
-        ? "Bildirim izni verilmedi. Tarayıcı ayarlarından izin verebilirsin (kilit simgesi → Bildirimler)."
+        ? "Bildirim izni verilmedi — sonraki denemede tekrar sorulur."
         : "Bildirim izni penceresi kapandı. Tekrar denemek için bu düğmeye bas.";
       if (typeof toast === "function") toast(m, "warning");
       const el = document.getElementById("bildirim-durum");
@@ -3675,8 +3710,11 @@ function updateBildirimDurum() {
     } catch (e) { return ""; }
   })();
   if (izin === "denied") {
-    el.textContent = "Bildirimler bu cihazda kapalı. Açmak için: kilit simgesi → Bildirimler → İzin ver"
-      + (adres ? " (" + adres + ")" : "") + " → sayfayı yenile.";
+    /* v131 — cihaza göre GERÇEK yol (mobilde kilit simgesi yok). */
+    const y = (typeof bildirimNasilAc === "function")
+      ? bildirimNasilAc()
+      : { metin: "Bildirimler bu cihazda kapalı.", nasil: "" };
+    el.textContent = y.metin + " " + y.nasil;
   }
   else if (izin === "granted") {
     el.textContent = abonelikVar
