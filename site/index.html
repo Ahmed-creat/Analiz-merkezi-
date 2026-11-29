@@ -1244,6 +1244,9 @@ select.dd-native {
     <div class="ayar-baslik">BİLDİRİM</div>
     <button class="btn btn-ghost w-full" data-act="toggleNotifPermission" style="justify-content:flex-start;"><i data-lucide="bell-ring" style="width:16px;height:16px;"></i> <span id="notif-perm-label">Bildirim İzni İste</span></button>
     <div id="bildirim-durum" class="text-xs" style="margin-top:8px;opacity:0.7;"></div>
+    <!-- v133 — "izin var ama bildirim gelmiyor" vakasında kullanıcı kendi
+         durumunu okuyabilsin (tek satır ölçüm, teknik jargon yok). -->
+    <div id="bildirim-teshis-satir" class="text-xs" style="margin-top:6px;opacity:0.6;font-size:11px;"></div>
     <p id="bildirim-uyku-notu" class="text-xs" style="margin-top:8px;line-height:1.5;color:var(--text-muted);display:none;">
       <strong>Cihaz bildirimleri gecikiyorsa:</strong> Ayarlar → Pil → Arka plan kullanım sınırları → <em>Uyuyan uygulamalar</em> / <em>Derin uykudaki uygulamalar</em> listesinden <strong>Chrome</strong>'u çıkar.
     </p>
@@ -3785,11 +3788,48 @@ function updateBildirimDurum() {
     el.textContent = y.metin + " " + y.nasil;
   }
   else if (izin === "granted") {
-    el.textContent = abonelikVar
-      ? "Bildirimler açık ✓ Gün içinde tekrar ve görev hatırlatmaları alırsın."
-      : "İzin verilmiş ama bu cihaz bağlı değil — düğmeye bir kez dokun.";
+    /* v133 — KULLANICI: "İyide kullanıcı bugün saat 11 de de girmiş."
+       ÖLÇÜM: kullanıcı gerçekten giriyor (oturum 09:49 UTC) ve izin vermiş
+       olabilir; ama abonelik kaydı SESSİZCE başarısız olursa sunucu bu cihazı
+       hiç tanımaz → bildirim gelmez. Hata yalnız localStorage'a yazılıyordu,
+       kullanıcı görmüyordu. Artık Ayarlar'da yazılıyor. */
+    let kayitHata = null;
+    try {
+      kayitHata = (window.AmPush && window.AmPush.sonKayitHatasi) ? window.AmPush.sonKayitHatasi() : null;
+    } catch (e) { /* */ }
+    if (!abonelikVar) {
+      el.textContent = "İzin verilmiş ama bu cihaz sunucuya bağlı değil — düğmeye bir kez dokun.";
+    } else if (kayitHata && kayitHata.neden) {
+      el.textContent = "Bildirimler açık ama kayıt son denemede başarısız oldu — düğmeye dokunup yeniden dene.";
+    } else {
+      el.textContent = "Bildirimler açık ✓ Gün içinde tekrar ve görev hatırlatmaları alırsın.";
+    }
+
   }
   else el.textContent = "Bildirim izni henüz verilmedi — yukarıdaki düğmeye dokun.";
+}
+
+/* v133 — KULLANICI: "İyide kullanıcı bugün saat 11 de de girmiş."
+   Kullanıcı gerçekten giriyor ama bildirim gelmiyor. Bu satır, sorunun
+   HANGİ halkada olduğunu kullanıcıya tek satırda söyler:
+     izin → abonelik → sunucu kaydı
+   Teknik terim yok; yalnız "hangi adımda takıldığı" yazılır. */
+function bildirimTeshisSatiri() {
+  const el = document.getElementById("bildirim-teshis-satir");
+  if (!el) return;
+  try {
+    if (typeof Notification === "undefined") { el.textContent = ""; return; }
+    const izin = Notification.permission;
+    let abone = false;
+    try { abone = window.__amPushAbone === true; } catch (e) { /* */ }
+    let kayitHata = null;
+    try { kayitHata = (window.AmPush && window.AmPush.sonKayitHatasi) ? window.AmPush.sonKayitHatasi() : null; } catch (e) { /* */ }
+    if (izin === "denied") el.textContent = "Durum: tarayıcı izni kapalı (yukarıdaki yolu izle).";
+    else if (izin !== "granted") el.textContent = "Durum: izin henüz verilmedi (yukarıdaki düğmeye dokun).";
+    else if (!abone) el.textContent = "Durum: izin var, cihaz sunucuya bağlanmadı (düğmeye dokun).";
+    else if (kayitHata && kayitHata.neden) el.textContent = "Durum: bağlı görünüyor ama son kayıt başarısız (düğmeye dokunup yenile).";
+    else el.textContent = "Durum: izin açık ve cihaz sunucuya bağlı ✓";
+  } catch (e) { /* */ }
 }
 
 function updateNotifPermLabel() {
@@ -3816,6 +3856,7 @@ function updateNotifPermLabel() {
     const uyku = document.getElementById("bildirim-uyku-notu");
     if (uyku && /Android/i.test(navigator.userAgent || "")) uyku.style.display = "block";
   } catch (e) { /* */ }
+  try { bildirimTeshisSatiri(); } catch (e) { /* */ }
 }
 
 // ============================================================
