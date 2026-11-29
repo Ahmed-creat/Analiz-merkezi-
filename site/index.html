@@ -3631,6 +3631,21 @@ function requestNotifPermission() {
 // v35.7 — kullanıcı isteği: "Ayarlar'daki test bildirimi çıkarılsın; izin
 // verildiği an otomatik test bildirimi atılsın." Otomatik gönderim
 // push-bildirim.js içinde (izinIste → izinSonrasiTest).
+/* v130 — Cihazdaki aboneliği CANLI oku (bayrak sayfa açılmadan önce kurulmuş
+   olabilir). Sessiz: hata olursa hiçbir şey yapmaz, durum satırını bozmaz. */
+function abonelikDurumTazele() {
+  try {
+    if (!("serviceWorker" in navigator) || !navigator.serviceWorker.ready) return;
+    navigator.serviceWorker.ready.then(function (kayit) {
+      if (!kayit || !kayit.pushManager) return;
+      return kayit.pushManager.getSubscription().then(function (a) {
+        window.__amPushAbone = !!a;
+        if (typeof updateBildirimDurum === "function") updateBildirimDurum();
+      });
+    }).catch(function () { /* */ });
+  } catch (e) { /* */ }
+}
+
 function updateBildirimDurum() {
   const el = document.getElementById("bildirim-durum");
   if (!el) return;
@@ -3639,8 +3654,35 @@ function updateBildirimDurum() {
     return;
   }
   const izin = Notification.permission;
-  if (izin === "denied") el.textContent = "Bildirimler kapalı. Açmak için adres çubuğundaki kilit simgesi → Bildirimler → İzin ver.";
-  else if (izin === "granted") el.textContent = "Bildirimler açık ✓ Gün içinde tekrar ve görev hatırlatmaları alırsın.";
+  /* v130 — YALAN SÖYLEME: izin vermek yetmiyor. Abonelik yoksa sunucu bu
+     cihaza hiçbir bildirim gönderemez; ekranda "açık ✓" yazmak kullanıcıyı
+     yanıltıyordu. Ölçüm: 6 kullanıcıdan 4'ünde HİÇ abonelik yok.
+     Artık izin VARSA abonelik de sorulur (yerel, ağ beklemeden). */
+  /* Bayrak push-bildirim.js'te kurulur (abonelik kurulunca true, bırakılınca false).
+     Cihazdan CANLI okuma da yapılır: bayrak bu sayfa açılmadan önce kurulmuş
+     olabilir, o yüzden tek başına güvenilmez. */
+  const abonelikVar = (function () {
+    try { return window.__amPushAbone === true; } catch (e) { return false; }
+  })();
+  /* v130 — KULLANICI: "ayarlarda da bildirim izni yok."
+     Engelliyse HANGİ ADRESE izin verileceğini yaz: kullanıcı kilit simgesinde
+     aynı adresi görecek, böylece yanlış siteye izin vermez. */
+  const adres = (function () {
+    try {
+      var ad = location.hostname || "";
+      if (/^www\./.test(ad)) ad = ad.slice(4);
+      return ad;
+    } catch (e) { return ""; }
+  })();
+  if (izin === "denied") {
+    el.textContent = "Bildirimler bu cihazda kapalı. Açmak için: kilit simgesi → Bildirimler → İzin ver"
+      + (adres ? " (" + adres + ")" : "") + " → sayfayı yenile.";
+  }
+  else if (izin === "granted") {
+    el.textContent = abonelikVar
+      ? "Bildirimler açık ✓ Gün içinde tekrar ve görev hatırlatmaları alırsın."
+      : "İzin verilmiş ama bu cihaz bağlı değil — düğmeye bir kez dokun.";
+  }
   else el.textContent = "Bildirim izni henüz verilmedi — yukarıdaki düğmeye dokun.";
 }
 
@@ -3648,7 +3690,20 @@ function updateNotifPermLabel() {
   const el = document.getElementById("notif-perm-label");
   if (!el) return;
   const p = (typeof Notification !== "undefined" && Notification.permission) || state.settings.notifPermission || "default";
-  el.textContent = p === "granted" ? "Bildirimler Açık ✓" : "Bildirim İzni İste";
+  /* v130 — KULLANICI: "Bildirim izni sorunu var. Başta verilmemişse ayarlarda
+     da bildirim izni yok. Neden izin ver sadece en başta geliyor?"
+
+     ÖLÇÜLEN KÖK NEDEN (3ba8fef5… UID, 20 Kasım'dan beri SIFIR abonelik):
+       Tarayıcı izni bir kez sorar. "Engelle" (veya pencereyi kapatıp bir daha
+       sormayı reddet) dendiğinde Notification.permission KALICI olarak
+       "denied"/atalanmış kalır ve requestPermission() bir daha PENCERE AÇMAZ.
+       Eski düğme her durumda "Bildirim İzni İste" yazıyordu; kullanıcı basıyor,
+       hiçbir şey olmuyor (sessiz başarısızlık) → "ayarlarda da izin yok".
+
+     ŞİMDİ: etiket tarayıcının GERÇEK durumunu söyler, düğme yapılabilecek işi
+     yapar. İzin engelliyse düğme izin istemez; kilit simgesindeki adresi gösterir. */
+  const engelli = (typeof Notification !== "undefined" && Notification.permission === "denied");
+  el.textContent = p === "granted" ? "Bildirimler açık ✓" : (engelli ? "Kapalı — nasıl açılır?" : "Bildirimleri aç");
   // v62 — Android'de üretici pil kısıtı bildirimi sessizce yutar; kullanıcı
   // nereye bakacağını burada görsün (sohbet mesajında kaybolmasın).
   try {
@@ -4043,7 +4098,14 @@ function openSettings() {
   updateGradeButtons();
   document.getElementById("settings-drawer").classList.add("open");
   document.getElementById("settings-overlay").classList.add("show");
+  /* v130 — KULLANICI: "Başta verilmemişse ayarlarda da bildirim izni yok."
+     ÖNCEKİ: yalnız updateBildirimDurum() çağrılıyordu; DÜĞME ETİKETİ
+     (notif-perm-label) hiç tazelenmiyordu → kullanıcı izin verse bile
+     "Bildirim İzni İste" yazmaya devam ediyordu (izin verilmiş görünmüyordu).
+     ŞİMDİ: ikisi de tazelenir; izin durumu tarayıcıdan CANLI okunur. */
   try { updateBildirimDurum(); } catch (e) {}
+  try { updateNotifPermLabel(); } catch (e) {}
+  try { abonelikDurumTazele(); } catch (e) {}
 }
 function closeSettings() { document.getElementById("settings-drawer").classList.remove("open"); document.getElementById("settings-overlay").classList.remove("show"); }
 
