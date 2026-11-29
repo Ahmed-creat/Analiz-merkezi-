@@ -3490,22 +3490,33 @@ function uygulamaKurulu() {
       navigator.standalone === true;
   } catch (e) { return false; }
 }
+/* v132 — "Hiçbir yolu yok mu bunu geri getirmenin?"
+   CEVAP: VAR. Ama kod penceresi AÇAMAZ (tarayıcı kuralı: 'denied' durumunda
+   requestPermission bir daha pencere göstermez). Kullanıcı izni KENDİSİ
+   yeniden verebilir; doğru yol cihaza ve KURULUM DURUMUNA göre değişir.
+   Kaynaklar: Chrome Help (Android), WebKit/iOS web push rehberi. */
 function bildirimNasilAc() {
   const t = cihazTuru();
+  const kurulu = uygulamaKurulu();
   if (t === "ios") {
-    /* iOS'ta tarayıcı içinde yol YOK; izin yalnız sistem ayarlarından verilir. */
+    /* iOS'ta Safari SEKMESİNDE izin hiç istenemez. İzin yalnız Ana Ekrana
+       eklenmiş uygulamaya aittir; orada da sistem ayarlarından verilir. */
     return {
-      metin: "iPhone bildirim iznini tarayıcıdan vermiyor.",
-      nasil: "Ayarlar → Bildirimler → Analiz Merkezi → Bildirimlere İzin Ver."
+      metin: "iPhone'da izin yalnız Ana Ekrana eklenmiş uygulamaya verilir.",
+      nasil: kurulu
+        ? "Telefon Ayarlar → Bildirimler → Analiz Merkezi → Bildirimlere İzin Ver."
+        : "Safari → Paylaş → Ana Ekrana Ekle → uygulamayı oradan aç → izin sorulunca İzin Ver. " +
+          "Reddettiyse: Telefon Ayarlar → Bildirimler → Analiz Merkezi → İzin Ver."
     };
   }
   if (t === "android") {
-    /* Kurulu uygulamada izin Chrome'a değil UYGULAMAYA bağlıdır. */
+    /* KURULU uygulamada izin Chrome'a değil UYGULAMAYA bağlıdır.
+       Chrome menüsünde arayan kullanıcı hiçbir şey bulamaz. */
     return {
       metin: "Bildirimler bu cihazda kapalı.",
-      nasil: uygulamaKurulu()
+      nasil: kurulu
         ? "Telefon Ayarlar → Uygulamalar → Analiz Merkezi → Bildirimler → İzin ver."
-        : "Chrome'da ⋮ → Ayarlar → Site ayarları → Bildirimler → bu adres → İzin ver."
+        : "Chrome ⋮ → Ayarlar → Site ayarları → Bildirimler → bu adres → İzin ver."
     };
   }
   return {
@@ -3540,6 +3551,63 @@ function bildirimTeshis() {
     return { kod: "engelli", metin: y.metin, nasil: y.nasil };
   }
   return { kod: "hazir", metin: "", nasil: "" };
+}
+
+/* v132 — KULLANICI: "kullanıcı tüm site ayarlarını açtığını söylüyor. Ayarlar
+   açılmış ama hâlâ bildirim izni verilmedi diyormuş uygulama."
+
+   KÖK NEDEN (ölçüldü): İzin değişimi HİÇ DİNLENMİYORDU.
+   Kullanıcı Ayarlar'dan izni AÇIK yapıp uygulamaya dönüyor, ama uygulama
+   izni yalnız sayfa yenilenince okuyordu → ekranda hâlâ "izin verilmedi".
+
+   ÇÖZÜM: 3 yerden izin durumu yeniden okunur.
+     1) permissions.query({name:"notifications"}).onchange → tarayıcı izni
+        değiştiği ANDA haber verir (Android Chrome destekler).
+     2) Uygulama öne geldiğinde (visibilitychange/focus) → kullanıcı Ayarlar'dan
+        dönünce hemen tazelenir.
+     3) periyodik (2 sn) → onchange desteklemeyen tarayıcılar için emniyet.
+   Hiçbir yol PENCERE AÇMAZ; yalnız arayüzü doğrular (izin zaten verilmiş olur). */
+let __sonIzin = null;
+function bildirimIzniTazele() {
+  try {
+    if (typeof Notification === "undefined") return;
+    const simdi = Notification.permission;
+    const degisti = (simdi !== __sonIzin);
+    __sonIzin = simdi;
+    if (!degisti) return;
+    try { updateBildirimDurum(); } catch (e) { /* */ }
+    try { updateNotifPermLabel(); } catch (e) { /* */ }
+    /* İzin YENİ verildiyse aboneliği kur (sunucu bu cihaza ulaşabilsin). */
+    if (simdi === "granted" && window.AmPush && window.AmPush.otomatik) {
+      try { window.AmPush.otomatik(); } catch (e) { /* */ }
+    }
+    /* Ana sayfa yeniden çizilsin ki "Bildirimler kapalı" bandı kalksın. */
+    if (typeof navigate === "function" && !document.getElementById("settings-drawer").classList.contains("open")) {
+      try { navigate(currentPage); } catch (e) { /* */ }
+    }
+  } catch (e) { /* */ }
+}
+function bildirimIzniIzle() {
+  try {
+    if (typeof Notification === "undefined") return;
+    if (!window.__amIzinIzlendi) {
+      window.__amIzinIzlendi = true;
+      /* 1) Tarayıcının kendi bildirimi (destekleniyorsa en hızlısı) */
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: "notifications" }).then(function (durum) {
+          durum.onchange = function () { bildirimIzniTazele(); };
+        }).catch(function () { /* */ });
+      }
+      /* 2) Öne gelme */
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") setTimeout(bildirimIzniTazele, 60);
+      });
+      window.addEventListener("focus", function () { setTimeout(bildirimIzniTazele, 60); });
+      /* 3) Emniyet: periyodik */
+      setInterval(bildirimIzniTazele, 2000);
+    }
+    bildirimIzniTazele();
+  } catch (e) { /* */ }
 }
 
 function requestNotifPermission() {
@@ -8639,6 +8707,9 @@ document.addEventListener("DOMContentLoaded", function () {
   updateUserUI();
   navigate("dashboard");
 
+  // v132 — izin değişimini izle: kullanıcı Ayarlar'dan izin verip dönünce
+  // uygulama bunu ANINDA görsün (sayfa yenilemek zorunda kalmasın).
+  try { bildirimIzniIzle(); } catch (e) { /* */ }
   // Bildirim motoru: açılışta + dakikalık kontrol (tekrar saatleri, kritik hafıza)
   processDueNotifications();
   setInterval(processDueNotifications, 60000);
