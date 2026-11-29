@@ -138,7 +138,15 @@ ok("izin verilince otomatik test bildirimi", fs.readFileSync(path.join(KOK, "sit
 // cümlesi kalktı; YERİNE kullanıcının uygulayacağı adımlar kaldı (kaybolmadı).
 ok("engelli durumunda ne yapılacağı yazıyor (Site ayarları → Bildirimler)",
   HTML.indexOf("Site ayarları → Bildirimler → İzin ver") > 0);
-ok("engelli durumunda iPhone yolu yazıyor", /Ayarlar → Bildirimler → Analiz Merkezi → İzin Ver/.test(HTML));
+// v131 — KULLANICI: "İyide mobilde yok ki."
+// ÖNCEKİ: tek metin içinde "Bilgisayar: ... Android: ... iPhone: ..." yazıyordu.
+// YANLIŞI: mobil kullanıcı da "adres çubuğundaki kilit simgesi" okuyordu; mobilde
+// o simge YOK. ŞİMDİ: cihaz başına TEK yol (bildirimNasilAc / cihazTuru).
+ok("engelliysa cihaza göre TEK yol yazılıyor (cihazTuru var)", /function cihazTuru\(\)/.test(HTML));
+ok("iPhone yolu iOS kullanıcısına yazılıyor", /Ayarlar → Bildirimler → Analiz Merkezi/.test(HTML));
+ok("Android yolu Chrome menüsüyle yazılıyor", /Site ayarları → Bildirimler/.test(HTML));
+ok("masaüstü kilidi YALNIZ masaüstüne", /kilit simgesi/.test(HTML) &&
+  /t === "android"|t === "ios"/.test(HTML));
 ok("eski teknoloji gerekçesi kaldırıldı", HTML.indexOf("Tarayıcı izni bir kez 'engellendi' olarak kaydedince") < 0);
 ok("requestPermission await'siz (dokunuş içinde)", /sonuc = Notification\.requestPermission\(bitir\)/.test(HTML));
 

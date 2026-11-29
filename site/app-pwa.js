@@ -1,4 +1,4 @@
-const PWA_SURUM = "v130-bildirim-izni";
+const PWA_SURUM = "v131-mobil-izin";
 /* G-12 — Ayarlar altındaki "Sürüm 5.1" ELLE yazılıydı ve yayın sürümünden
    kopmuştu (v78 yayında ama ekranda 5.1). Etiket artık PWA_SURUM'dan gelir. */
 function surumEtiketiYaz() {
@@ -294,7 +294,12 @@ async function pushTeshisYaz() {
       return;
     }
     if (Notification.permission === "denied") {
-      kutu.textContent = "Bildirimler tarayıcıda kapalı. Adres çubuğundaki kilit simgesi → Bildirimler → İzin ver → sayfayı yenile.";
+      /* v131 — KULLANICI: "İyide mobilde yok ki." Masaüstü yolunu mobilde
+         göstermek yanlış: telefonda adres çubuğunda kilit simgesi yoktur.
+         index.html'deki bildirimNasilAc() cihaza göre gerçek yolu verir. */
+      kutu.textContent = (typeof window.bildirimNasilAc === "function")
+        ? (function () { var y = window.bildirimNasilAc(); return y.metin + " " + y.nasil; })()
+        : "Bildirimler bu cihazda kapalı. Ayarlar → Bildirim'den izin ver.";
       return;
     }
     if (Notification.permission !== "granted") {

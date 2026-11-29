@@ -110,13 +110,16 @@ function izinAyarla(deger) {
   ok("engelliyken yanlışlıkla 'Bildirim İzni İste' yazmıyor",
     !/İzni İste/i.test(etiket.textContent), etiket.textContent);
 
-  console.log("\n== 2) Durum satırı hangi ADRESE izin verileceğini yazıyor");
+  console.log("\n== 2) Durum satırı yapılabilecek işi yazıyor");
   const durum = document.getElementById("bildirim-durum");
   izinAyarla("denied");
   window.openSettings();
-  ok("durum satırı kilit simgesini anlatıyor", /kilit/i.test(durum.textContent), durum.textContent);
-  ok("durum satırı alan adını yazıyor (yanlış siteye izin verilmesin)",
-    /analiz-merkezi/i.test(durum.textContent), durum.textContent);
+  /* v131 — adres yazma kaldırıldı: cihaza göre YOL yazılıyor (mobil testi
+     dom-v131'de). Burada yalnız 'sessiz kalmıyor' kuralı doğrulanır. */
+  ok("durum satırı boş değil (sessiz başarısızlık yok)",
+    String(durum.textContent || "").trim().length > 10, durum.textContent);
+  ok("durum satırı cihaza göre yol veriyor (bildirimNasilAc)",
+    /cihaz|Ayarlar|kilit/i.test(durum.textContent), durum.textContent);
 
   console.log("\n== 3) Ayar açılışı iki tazeleyiciyi de çağırıyor (regresyon kilidi)");
   const src = html;
