@@ -7084,26 +7084,42 @@ function hazirlikPlani() {
       /* NOT: sabitleme state'te DEĞİL, ayrı anahtarda tutulur. Çıkışta state
          sıfırlanıp localStorage temizlenince bu anahtar da silinir; aksi hâlde
          saveState() çıkıştan sonra boş kaydı geri yazıyordu (v51 çıkış testi). */
+      /* v134 — PIN GEÇERLİLİK KAPISI.
+         KULLANICI (11 Aralık): "Planlamada hata var. Deneme öncesi son tekrar
+         (6/6) (denemeye 15 gün) ... 15 gün kalmış yeni konu açma diyor."
+         ÖLÇÜLEN GERÇEK (canlı app_states): sınav 20 Aralık, oturumlar
+         30 Kasım–5 Aralık'a çakılı. Son oturum 15 gün öncesine sabitlenmiş;
+         9 gün kala plan DONMUŞ, "son tekrar" geçmişte kalmıştı.
+         SEBEP: pin anahtarı yalnız "examId#sıra" idi. Sınav tarihi değişince
+         (8 → 20 Aralık) eski günler AYNEN geri yazılıyordu; oturum sayısı
+         değişince de sıra numaraları başka oturumlara kayıyordu.
+         KURAL: pin yalnız (1) AYNI sınav tarihi, (2) AYNI oturum sayısı ve
+         (3) hâlâ bugünde/gelecekte en az bir oturum varken geçerlidir.
+         Aksi hâlde plan yeniden kurulur — geçmişe çakılı kalmaz. */
       const SABIT_ANAHTAR = "am_hazirlik_sabit_v1";
       let sabit = {};
       try { sabit = JSON.parse(localStorage.getItem(SABIT_ANAHTAR) || "{}") || {}; } catch (e) { sabit = {}; }
+      const bugunDs = toDayStr(bugunD);
       const gruplar = {};
       kayitlar.forEach(k => { (gruplar[k.examId] = gruplar[k.examId] || []).push(k); });
+      /* Her açılışta yeniden yazılır: artık var olmayan anahtar diske kalmaz
+         (sınav silindi / tarih değişti / oturum sayısı değişti). */
+      const yeniSabit = {};
       Object.keys(gruplar).forEach(examId => {
         const dizi = gruplar[examId].slice().sort((a, b) => (a.ds < b.ds ? -1 : a.ds > b.ds ? 1 : 0));
+        // Sınav tarihi + oturum SAYISI anahtarın parçası: tarih ya da oturum
+        // sayısı değiştiyse eski pin uyuşmaz (yanlış oturuma gün taşınmaz).
+        const onek = examId + "@" + dizi[0].tarih + "/" + dizi.length + "#";
+        const eski = dizi.map((k, i) => sabit[onek + i]);
+        const gecerli =
+          eski.every(x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x)) &&
+          eski.some(x => x >= bugunDs);
         dizi.forEach((k, i) => {
-          const anahtar = examId + "#" + i;
-          if (sabit[anahtar]) k.ds = sabit[anahtar];      // atanmış gün korunur
-          else sabit[anahtar] = k.ds;                     // ilk atama: yaz
+          if (gecerli) k.ds = eski[i];       // atanmış gün korunur (plan kaymaz)
+          yeniSabit[onek + i] = k.ds;        // ilk atama bugünkü hesaptan yazılır
         });
       });
-      // Artık var olmayan oturumların pini temizlenir (sınav silindi / konu azaldı).
-      Object.keys(sabit).forEach(anahtar => {
-        const examId = anahtar.split("#")[0];
-        if (!gruplar[examId]) delete sabit[anahtar];
-      });
-      /* İlk atama diske yazılır: bir sonraki açılış aynı günleri bulsun. */
-      try { localStorage.setItem(SABIT_ANAHTAR, JSON.stringify(sabit)); } catch (e) { /* kota */ }
+      try { localStorage.setItem(SABIT_ANAHTAR, JSON.stringify(yeniSabit)); } catch (e) { /* kota */ }
     }
   } catch (e) { /* sabitleme başarısızsa eski davranış */ }
 
