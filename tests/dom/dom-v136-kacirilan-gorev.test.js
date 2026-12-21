@@ -65,7 +65,8 @@ function freshEnv() {
         pinSayisi: Object.keys(JSON.parse(localStorage.getItem("am_hazirlik_sabit_v1") || "{}")).length
       };
     };
-    /* Senaryo 2 — bildirim + snapshot + baskılama, tek eval içinde. */
+    /* Senaryo 2 — bildirim + snapshot. v137 notu: "çalışma varsa baskılama"
+       kuralı KALDIRILDI; tamamlama yalnız tıklamayla olur (aşağıda ölçülür). */
     var __senaryo2 = function () {
       todayStr = function () { return "2026-12-22"; };
       hazirlikPlani();
@@ -77,16 +78,26 @@ function freshEnv() {
       const snap = (state.plan.hazirlikPlani || [])
         .filter(x => x.date === "2026-12-24" && x.ders === "Biyoloji")
         .map(x => x.bildirim);
+      /* Bugün BAŞKA ders çalışılmış: bildirim ve taşıma yine VAR (v137). */
       state.notifications = [];
       state.dailyTasks = { study: true, read: false, solve: false, date: "2026-12-24" };
+      processDueNotifications();
+      hazirlikPlaniKaydet();
+      const calismaVarkenBildirim = state.notifications.filter(n => n.topicKey && n.topicKey.indexOf("prepAktarildi@") === 0).length;
+      const calismaVarkenTasima = (state.plan.hazirlikPlani || []).filter(x => x.bildirim && x.bildirim.indexOf("Aktarıldı") === 0).length;
+      /* Görev tıklanarak bitirilince ikisi de yok. */
+      prepGorevTamamla(kacirilanOturumlar()[0].anahtar);
+      state.notifications = [];
       processDueNotifications();
       hazirlikPlaniKaydet();
       return {
         aktarimSayisi: aktarim.length,
         aktarimBasligi: ilkBaslik,
         snap: snap,
-        baskiBildirim: state.notifications.filter(n => n.topicKey && n.topicKey.indexOf("prepAktarildi@") === 0).length,
-        baskiTasima: (state.plan.hazirlikPlani || []).filter(x => x.bildirim && x.bildirim.indexOf("Aktarıldı") === 0).length
+        calismaVarkenBildirim: calismaVarkenBildirim,
+        calismaVarkenTasima: calismaVarkenTasima,
+        tikSonrasiBildirim: state.notifications.filter(n => n.topicKey && n.topicKey.indexOf("prepAktarildi@") === 0).length,
+        tikSonrasiTasima: (state.plan.hazirlikPlani || []).filter(x => x.bildirim && x.bildirim.indexOf("Aktarıldı") === 0).length
       };
     };
   `);
@@ -130,7 +141,7 @@ function check(name, ok, detail) {
   dom.window.close();
 }
 
-/* --- Senaryo 2: bildirim + snapshot + çalışma varsa baskılama --- */
+/* --- Senaryo 2: bildirim + snapshot + v137 tıklama kuralı --- */
 {
   const { dom, w } = freshEnv();
   const r = w.eval(`__senaryo2()`);
@@ -140,10 +151,14 @@ function check(name, ok, detail) {
     /Kaçırılan/i.test(r.aktarimBasligi), r.aktarimBasligi);
   check("snapshot'ta bugüne taşınmış Aktarıldı satırı var (sunucu push görebilir)",
     r.snap.length >= 1 && /Aktarıldı/.test(r.snap[0]), JSON.stringify(r.snap));
-  check("bugün çalışma VARKEN bildirim üretilmez",
-    r.baskiBildirim === 0, "aktarim=" + r.baskiBildirim);
-  check("bugün çalışma VARKEN snapshot taşıması yapılmaz",
-    r.baskiTasima === 0, "tasima=" + r.baskiTasima);
+  check("bugün başka ders çalışılsa bile kaçırılan bildirimi gider (v137)",
+    r.calismaVarkenBildirim === 1, "aktarim=" + r.calismaVarkenBildirim);
+  check("bugün başka ders çalışılsa bile snapshot taşıması yapılır (v137)",
+    r.calismaVarkenTasima >= 1, "tasima=" + r.calismaVarkenTasima);
+  check("tıklanarak bitirilince bildirim üretilmez",
+    r.tikSonrasiBildirim === 0, "aktarim=" + r.tikSonrasiBildirim);
+  check("tıklanarak bitirilince snapshot taşıması yapılmaz",
+    r.tikSonrasiTasima === 0, "tasima=" + r.tikSonrasiTasima);
   dom.window.close();
 }
 

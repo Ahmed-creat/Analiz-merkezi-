@@ -59,7 +59,7 @@ const HAZIRLIK_BITIS_GUN = 3;
 const HAZIRLIK_DENEME_OTURUM_TAVAN = 40;
 const HAZIRLIK_DENEME_PENCERE = 30;
 const HAZIRLIK_IVME_GERIDE_KONU = 2;
-const KACIRILAN_PENCERE_GUN = 7;
+const KACIRILAN_PENCERE_GUN = 21;   // v137 — pencere 21 gün (plan penceresi)
 `;
 
 /* ---------- sahte gün: bugünü sabitliyoruz ---------- */
@@ -135,7 +135,7 @@ console.log("\n== 1) Yapılmayan geçmiş oturum bugüne aktarılıyor ==");
   }
 }
 
-console.log("\n== 2) Çalışılmış gün TAŞINMAZ ==");
+console.log("\n== 2) Çalışılmış gün de TAŞINIR (v137: yalnız tıklama tamamlar) ==");
 {
   const zayif = [{ key: "Matematik > Türev", puan: 50, kaynak: "hata", sayi: 3 }];
   const state = {
@@ -153,15 +153,22 @@ console.log("\n== 2) Çalışılmış gün TAŞINMAZ ==");
   ok("oGunTarihindeCalismaVarMi(2 gün önce) = true", ctx.oGunTarihindeCalismaVarMi(ikiGunOnce) === true);
   ok("oGunTarihindeCalismaVarMi(başka gün) = false", ctx.oGunTarihindeCalismaVarMi(ds(gunEkle(-5))) === false);
 
+  /* v137 — KULLANICI: "22'sinde Biyoloji hazırlığı vardı, başka şey
+     çalıştığım için yok oldu. Görev tıklanınca tamamlanmış sayılsın,
+     tıklanmazsa sonraki güne aktarılsın." Eski kural (o gün çalışıldıysa
+     taşıma yok) KALDIRILDI; oGunTarihindeCalismaVarMi artık taşıma
+     filtresinde kullanılmıyor (saf yardımcı olarak duruyor). */
+  ok("kacirilanOturumlar o günkü çalışmaya bakmıyor (v137)",
+    !/oGunTarihindeCalismaVarMi\(ds\)/.test(KACIRILAN));
   const kac = ctx.kacirilanOturumlar();
-  ok("çalışılmış günün oturumu taşınmıyor", !kac.some((k) => k.date === ikiGunOnce),
+  ok("prepTamamlanan boşken kacirilan hatasız çalışıyor", Array.isArray(kac),
     JSON.stringify(kac.map((k) => k.date)));
 }
 
-console.log("\n== 3) Pencere 7 gün — daha eskisi taşınmaz ==");
+console.log("\n== 3) Pencere 21 gün — tıklanmamış oturum sınav gününe kadar taşınır ==");
 {
-  ok("KACIRILAN_PENCERE_GUN = 7 olarak tanımlı",
-    /const KACIRILAN_PENCERE_GUN = 7;/.test(HTML));
+  ok("KACIRILAN_PENCERE_GUN = 21 olarak tanımlı",
+    /const KACIRILAN_PENCERE_GUN = 21;/.test(HTML));
   ok("döngü 1..KACIRILAN_PENCERE_GUN",
     /for \(let g = 1; g <= KACIRILAN_PENCERE_GUN; g\+\+\)/.test(HTML));
 }
@@ -178,8 +185,14 @@ console.log("\n== 4) Uygulama gerçekten kullanıyor ==");
   /* put(todayStr(), {...}) bloğu uzun: rozet + detay sonra geliyor. */
   ok("takvim bloğu BUGÜNE yazıyor",
     /put\(todayStr\(\), \{[\s\S]{0,700}aktarildi: true/.test(HTML));
-  ok("bugün çalışıldıysa taşıma yapılmıyor (görev listesi)",
-    /kacirilan\.length && !bugunCalismaVarMi\(\)/.test(HTML));
+  /* v137 — eski kural (bugün çalışıldıysa satırı gizle) KALDIRILDI:
+     hazırlık satırı yalnız "Bitti" tıklamasıyla düşer. */
+  ok("hazırlık satırı başka çalışmayla gizlenmiyor (v137)",
+    !/kacirilan\.length && !bugunCalismaVarMi/.test(HTML));
+  ok("'Bitti' düğmesi tıklamayla tamamlıyor (prepTamamla)",
+    /data-act="prepTamamla"/.test(HTML) && /function prepGorevTamamla/.test(HTML));
+  ok("tamamlanan oturum taşınmıyor (prepTamamlanan filtresi)",
+    /prepTamamlanan/.test(KACIRILAN));
   ok("suçlama yok — 'yapmadın' değil 'aktarıldı'", !/yapmad[ıi]n/i.test(HTML.split("kacirilan")[1] || ""));
 }
 
