@@ -2092,7 +2092,8 @@ function freshState() {
     plan: { targetDate: null, examTime: "", schoolExams: [], targetNet: 0, dailyHours: 0, dailyReading: 0, readingMinutes: 0, rhythm: "Sabah" },
     settings: { notifPermission: "default", lastCoachDay: null, greetedToday: null },
     bkt_state: {}, bkt_processed_records: {}, soru_havuzu_gosterim_logu: [], mini_test_kuyrugu: [], mini_test_sessions: {}, taxonomy_migration_done: false,
-    dailyTasks: { study: false, read: false, solve: false, date: null }
+    dailyTasks: { study: false, read: false, solve: false, date: null },
+    prepTamamlanan: {} // v137 — tıklanarak bitirilen hazırlık oturumları: anahtar -> bittiği gün
   };
 }
 
@@ -3433,7 +3434,9 @@ function processDueNotifications() {
   const hazirlıkBugun = [];
   // v95 — HAZIRLIK: takvimle AYNI kaynaktan (hazirlikPlani). Sabit
   // "−7/−3/−1" günleri YOK; plan konu sayısına göre üretilir.
-  const planBugun = hazirlikPlani().filter(p => p.date === bugun);
+  /* v137 — tıklanarak bitirilen oturum ne günün özetine ne bildirime girer. */
+  const planBugun = hazirlikPlani().filter(p => p.date === bugun)
+    .filter(p => !(typeof prepOturumTamamMi === "function" && prepOturumTamamMi(prepOturumAnahtari(p))));
   planBugun.forEach(p => {
     hazirlıkBugun.push(p.ders + " hazırlığı" + (p.konular && p.konular.length ? " (" + p.konular.length + " konu)" : ""));
   });
@@ -3462,7 +3465,9 @@ function processDueNotifications() {
   // hatırlatma da yalnız "bugün" satırına baktığı için hiç gelmiyordu).
   // addNotification aynı gün tekilleştirir; notifyBrowser ayrıca çağrılmaz
   // (yerel sistem bildirimi addNotification içinden, tekilleştirilerek gider).
-  if (!bugunCalismaVarMi() && typeof kacirilanOturumlar === "function") {
+  // v137 — bugün başka çalışma yapılmış olsa bile bildirim gider; yalnız
+  // tıklanarak bitirilen oturum kacirilanOturumlar() listesinde yoktur.
+  if (typeof kacirilanOturumlar === "function") {
     const kac = kacirilanOturumlar();
     if (kac.length) {
       const k0 = kac[0];
@@ -4970,44 +4975,43 @@ function gunlukGorevler() {
      KULLANICI: "uygun bir çalışma programı yapabilmeli" + "direk konu önermeli".
      Görev, takvimle AYNI kaynaktan (hazirlikPlani) gelir: hangi ders, kaç gün
      kaldı, hangi konular. Plan yoksa satır çizilmez (uydurma görev yok). */
-  const bugunHazirlik = (typeof hazirlikPlani === "function") ? hazirlikPlani().filter(p => p.date === todayStr()) : [];
+  /* v137 — TIKLA-TAMAMLA: hazırlık satırları bugün başka çalışma yapılmış
+     olsa bile GİZLENMEZ. Satır yalnız kendi "Bitti" düğmesine tıklanınca
+     düşer (prepTamamlanan); tıklanmazsa ertesi gün "aktarıldı" satırıyla
+     geri gelir. Her oturum KENDİ satırıdır — biri bitince öbürü kalır. */
+  const tumBugunHazirlik = (typeof hazirlikPlani === "function") ? hazirlikPlani().filter(p => p.date === todayStr()) : [];
+  const bugunHazirlik = tumBugunHazirlik.filter(p => !(typeof prepOturumTamamMi === "function" && prepOturumTamamMi(prepOturumAnahtari(p))));
   /* v123 — KAÇIRILAN (GEÇMİŞ) OTURUMLAR.
      KULLANICI: "Çalışma takvimindeki bir görevi yapmayınca ne oluyor?"
      ÖLÇÜM: hazirlikPlani() YALNIZ ileriye plan kuruyordu (gün <= 0 → return).
      Yani dün yapılmayan "Türev · 4 konu" oturumu sessizce KAYBOLUYORDU;
      konuları yalnız bir sonraki oturuma sıkışıyordu. Kimse "kaçırdın" demiyordu.
-     DÜZELTME: son 7 günün yapılmamış oturumları bugüne AKTARILIR. Suçlama yok,
+     DÜZELTME: yapılmamış oturumlar bugüne AKTARILIR. Suçlama yok,
      kayıp da yok: "dünkü iş bugün burada". */
   const kacirilan = (typeof kacirilanOturumlar === "function") ? kacirilanOturumlar() : [];
-  if (kacirilan.length && !bugunCalismaVarMi()) {
-    const k0 = kacirilan[0];
-    const kAdlar = (k0.konular || []).map(k => splitKey(k).topic);
-    const topKonu = kacirilan.reduce((n, x) => n + (x.konular || []).length, 0);
+  kacirilan.forEach((k, i) => {
+    const kAdlar = (k.konular || []).map(kk => splitKey(kk).topic);
     liste.push({
-      id: "kacirilan", tur: "hazirlik", icon: "arrow-right-circle", onem: 1,
-      baslik: (kacirilan.length === 1
-        ? "Dünkü oturum bugüne aktarıldı"
-        : kacirilan.length + " oturum bugüne aktarıldı") +
-        " · " + (k0.kaynak === "deneme" ? "Deneme" : k0.ders),
+      id: "kacirilan" + i, tur: "hazirlik", icon: "arrow-right-circle", onem: 1,
+      baslik: (k.gunGecti === 1 ? "Dünkü oturum bugüne aktarıldı" : k.gunGecti + " gün önceki oturum bugüne aktarıldı") +
+        " · " + (k.kaynak === "deneme" ? "Deneme" : k.ders),
       aciklama: (kAdlar.length ? kAdlar.slice(0, 3).join(" · ") + (kAdlar.length > 3 ? " …" : "") : "Konular bir kez gözden geçir") +
-        (topKonu > kAdlar.length ? " · toplam " + topKonu + " konu" : "") +
         " · Takvim'de bugüne taşındı",
-      sayfa: "planning", dugme: "Takvim"
+      sayfa: "planning", dugme: "Takvim",
+      tamamlaAnahtarlari: k.anahtar ? [k.anahtar] : []
     });
-  }
-  if (bugunHazirlik.length && !bugunCalismaVarMi()) {
-    const h0 = bugunHazirlik[0];
+  });
+  bugunHazirlik.forEach((h0, i) => {
     const adlar = (h0.konular || []).map(k => splitKey(k).topic);
-    const digerleri = bugunHazirlik.slice(1).map(p => p.ders).join(", ");
     liste.push({
-      id: "hazirlik", tur: "hazirlik", icon: "shield-check", onem: 1,
+      id: "hazirlik" + i, tur: "hazirlik", icon: "shield-check", onem: 1,
       baslik: (h0.kaynak === "deneme" ? "Deneme hazırlığı" : h0.ders + " sınavına hazırlık") +
         (h0.gunOnce ? (h0.kaynak === "deneme" ? " · denemeye " + h0.gunOnce + " gün" : " · sınavdan " + h0.gunOnce + " gün") : ""),
-      aciklama: (adlar.length ? adlar.slice(0, 3).join(" · ") + (adlar.length > 3 ? " …" : "") : "Son tur: sınav konularını bir kez gözden geçir") +
-        (digerleri ? " · ayrıca " + digerleri : ""),
-      sayfa: "planning", dugme: "Takvim"
+      aciklama: (adlar.length ? adlar.slice(0, 3).join(" · ") + (adlar.length > 3 ? " …" : "") : "Son tur: sınav konularını bir kez gözden geçir"),
+      sayfa: "planning", dugme: "Takvim",
+      tamamlaAnahtarlari: (typeof prepOturumAnahtari === "function") ? [prepOturumAnahtari(h0)] : []
     });
-  }
+  });
 
   /* 3c) v96 — SINAV GECESİ / SINAV SABAHI.
      KULLANICI: "sınav gecesi sabah hangi sınav varsa çalışmalı." Hazırlık
@@ -5095,13 +5099,18 @@ function gorevSatirHTML(g, secenek) {
   } else {
     btn = '<button class="btn btn-sm btn-ghost" data-act="nav" data-page="' + attr(g.sayfa || "tasks") + '" style="min-height:34px;">' + icon("arrow-right", 12) + " " + esc(g.dugme || "Git") + "</button>";
   }
+  /* v137 — hazırlık görevinde "Bitti" düğmesi: tıklama = tamamlandı.
+     Tıklanmazsa görev ertesi gün "aktarıldı" satırıyla geri gelir. */
+  const tamamBtn = (g.tamamlaAnahtarlari && g.tamamlaAnahtarlari.length)
+    ? '<button class="btn btn-sm btn-ghost" data-act="prepTamamla" data-keys="' + attr(g.tamamlaAnahtarlari.join("|")) + '" style="min-height:34px;" title="Bu hazırlığı tamamlandı işaretle">' + icon("check", 12) + " Bitti</button> "
+    : "";
   return '<div class="gorev-row ' + tur + (o.ok ? " ok" : "") + '">' +
     '<span class="gorev-ic">' + icon(g.icon || "circle", 17) + "</span>" +
     '<div style="flex:1;min-width:0;">' +
       '<div style="font-weight:700;font-size:13.5px;line-height:1.35;">' + esc(g.baslik || "") + "</div>" +
       (g.aciklama ? '<div class="text-xs text-muted" style="margin-top:2px;line-height:1.45;">' + esc(g.aciklama) + "</div>" : "") +
     "</div>" +
-    '<span style="flex-shrink:0;align-self:center;">' + btn + "</span></div>";
+    '<span style="flex-shrink:0;align-self:center;">' + tamamBtn + btn + "</span></div>";
 }
 
 function renderTasks(container) {
@@ -5140,7 +5149,7 @@ function renderTasks(container) {
       ? "<span><b>3 çekirdek görev tamam, seri +1 gün!</b> Yarın " + (state.streak.count + 1) + " güne çıkar.</span>"
       : (3 - tamamCekirdek) + " çekirdek görev kaldı. " + (freezeAvailable ? "Haftalık <b>Seri Dondurma</b> hakkın hazır." : "Bu haftanın dondurma hakkı kullanıldı.")) + "</div>";
   html += '<div class="bento-card" style="background:var(--bg-canvas);box-shadow:none;margin-top:12px;padding:14px;"><b style="font-size:12.5px;">' + icon("info", 13, "vertical-align:-2px;color:var(--brand-blue);") + " Nasıl çalışır?</b>" +
-    '<ol class="nasil-list"><li>Soldaki liste <b>bugünün ihtiyacına göre</b> kurulur; sabit değildir.</li><li>Tekrarı gelen konu, zamanı gelen kısa kontrol, 3 gün içindeki sınav öne çıkar.</li><li>Çekirdek üç görev (konu çalış · soru çöz · kitap oku) seriyi besler.</li><li>İş bitince satır kendiliğinden düşer.</li></ol></div>';
+    '<ol class="nasil-list"><li>Soldaki liste <b>bugünün ihtiyacına göre</b> kurulur; sabit değildir.</li><li>Tekrarı gelen konu, zamanı gelen kısa kontrol, 3 gün içindeki sınav öne çıkar.</li><li>Çekirdek üç görev (konu çalış · soru çöz · kitap oku) seriyi besler.</li><li>Hazırlık görevini bitirince <b>Bitti</b> düğmesine bas; basmazsan ertesi gün \"aktarıldı\" olarak çıkar.</li></ol></div>';
   html += "</div></div>";
 
   container.innerHTML = html;
@@ -6678,7 +6687,10 @@ function hazirlikZayifKonular() {
 // Oturum başına konu varsayılan 3; ivme geride olan denemede 2'ye düşer.
 function hazirlikOturumSayisi(konuSayisi, kalanGun, kaynak, oturumKonu) {
   const pencere = (Number(kalanGun) || 0) - HAZIRLIK_BITIS_GUN;
-  if (pencere < 1) return 0;
+  /* v137 — kalan tam BITIS_GUN ise pencere 0: yalnız son tekrar üretilir
+     (aşağıdaki tavan 1'e kenetlenir). Eskiden bu gün de 0 dönüyordu;
+     son oturum kendi günü gelince plandan düşüyordu. */
+  if (pencere < 0) return 0;
   const tavanSecim = kaynak === "deneme" ? HAZIRLIK_DENEME_OTURUM_TAVAN : HAZIRLIK_OTURUM_TAVAN;
   const tavan = Math.max(1, Math.min(tavanSecim, pencere));
   const boy = Math.max(1, Number(oturumKonu) || HAZIRLIK_OTURUM_KONU);
@@ -6711,7 +6723,11 @@ function hazirlikGunSeti(n, kalanGun, kaynak) {
   n = Math.max(0, Math.floor(Number(n)) || 0);
   if (!n) return [];
   const kalan = Number(kalanGun) || 0;
-  if (kalan <= HAZIRLIK_BITIS_GUN) return [];
+  /* v137 — son tekrar TAM sınavdan 3 gün önce: kalan == BITIS ise o
+     oturum bugün üretilir (oturum kendi günü gelince kaybolmasın).
+     Daha yakında plan penceresi kapalıdır. */
+  if (kalan < HAZIRLIK_BITIS_GUN) return [];
+  if (kalan === HAZIRLIK_BITIS_GUN) return [HAZIRLIK_BITIS_GUN];
   if (n === 1) return [HAZIRLIK_BITIS_GUN];
   /* v99 — KULLANICI: "öğrencinin boş günleri varsa neden görevler yayılmıyor?"
      Eski kod yayılımı 2n günle sınırlıyordu; sınav 30 gün sonraysa ilk 9 gün
@@ -6827,13 +6843,17 @@ function denemeIvmeCumlesi(v) {
    Geçmiş günler için hiçbir hesap yoktu. Yani dün yapılmayan oturumun
    konuları sessizce kayboluyor, bir sonraki oturuma sıkışıyordu.
 
-   ÇÖZÜM: geriye dönük pencere (varsayılan 7 gün) taranır; YAPILMAMIŞ
-   oturumlar "aktarıldı" işaretiyle döner. Suçlama yok — sadece kayıp yok.
-   Sınav tarihi geçmiş olsa bile son 7 günün oturumları yakalanır.
+   ÇÖZÜM: geriye dönük pencere taranır; YAPILMAMIŞ oturumlar "aktarıldı"
+   işaretiyle döner. Suçlama yok — sadece kayıp yok.
 
-   Dönüş: [{ date, ders, kaynak, konular[], aktarildi:true, gunGecti }]
-   Tek oturum = 1 satır (kullanıcı kuralı: günlük görev listesi şişmesin). */
-const KACIRILAN_PENCERE_GUN = 7;   // kaç gün geriye bakılır
+   v137 — Pencere 21 gün (plan penceresinin kendisi 21 gün): tıklanmamış
+   oturum sınav gününe kadar HER gün taşınır. "O gün başka şey çalışıldı"
+   artık taşıma engeli DEĞİL; oturum yalnız görevine TIKLANINCA tamamlanır
+   (bkz. prepTamamlanan). Sınav tarihi geçmişse taşıma yine yok (aşağıdaki
+   gecerli filtresi).
+
+   Dönüş: [{ date, ders, kaynak, konular[], aktarildi:true, gunGecti, anahtar }] */
+const KACIRILAN_PENCERE_GUN = 21;   // kaç gün geriye bakılır
 
 /* v128 — TAKVİM TAŞIYICI KİLİDİ.
    KULLANICI: "Çalışma takviminin sorunu var. O güne geldiği an takvimden
@@ -6847,11 +6867,53 @@ const KACIRILAN_PENCERE_GUN = 7;   // kaç gün geriye bakılır
    atanmamış (yeni) oturumlar için gün hesaplanır. Plan artık kaymaz. */
 let _hazirlikSahteBugun = false;   // kacirilanOturumlar geçmişi hesaplarken true
 
+/* v137 — HAZIRLIK GÖREVİ "TIKLA-TAMAMLA" (Google Tasks modeli).
+   KULLANICI (21.12): "22'sinde Biyoloji ilk hazırlık vardı, şimdi yok oldu.
+   Bugün görev yok diyor. Görevin tamamlanmış sayılması için, Google
+   Tasks'teki gibi, ona tıklanması gerekir; tıklanmazsa sonraki güne
+   aktarılır."
+   ÖLÇÜM (jsdom): oturum günü başka dersten çalışılınca hazırlık satırı aynı
+   gün düşüyordu (bugunCalismaVarMi) ve ertesi gün "o gün çalışılmıştı"
+   diye hiç taşınmıyordu. Artık hazırlık oturumu YALNIZ tıklanınca
+   tamamlanır: başka çalışma, kart, soru — hiçbiri görevi kapatmaz.
+   Anahtar: sınav + oturum sırası + oturumun pinli günü. Aynı anahtar
+   hem bugünün satırında hem ertesi günkü taşınmış satırda kullanılır. */
+function prepOturumAnahtari(k) {
+  if (!k) return "";
+  return (k.examId || k.kaynak || "hazirlik") + "#" + (k.oturumSira || 1) + "@" + (k.date || "");
+}
+function prepOturumTamamMi(anahtar) {
+  return !!(anahtar && state.prepTamamlanan && state.prepTamamlanan[anahtar]);
+}
+/* Görevdeki "Bitti" düğmesi: verilen oturum anahtarlarını tamamlanmış
+   işaretler, kaydeder, snapshot'ı tazeler ve görev listesini yeniden
+   çizer. İşaretlenen oturum bir daha taşınmaz, hatırlatılmaz. */
+function prepGorevTamamla(anahtarlar) {
+  const liste = Array.isArray(anahtarlar) ? anahtarlar : String(anahtarlar || "").split("|");
+  if (!state.prepTamamlanan) state.prepTamamlanan = {};
+  let degisti = false;
+  liste.forEach(a => {
+    if (a && !state.prepTamamlanan[a]) { state.prepTamamlanan[a] = todayStr(); degisti = true; }
+  });
+  if (!degisti) return;
+  saveState();
+  if (typeof hazirlikPlaniKaydet === "function") hazirlikPlaniKaydet();
+  const mc = document.getElementById("main-content");
+  if (mc) {
+    try {
+      if (currentPage === "tasks") renderTasks(mc);
+      else if (currentPage === "dashboard") renderDashboard(mc);
+    } catch (e) { /* çizim hatası kaydı etkilemez */ }
+  }
+  if (window.lucide && lucide.createIcons) lucide.createIcons();
+}
+
 function kacirilanOturumlar() {
   const cikti = [];
   if (typeof hazirlikPlani !== "function") return cikti;
-  /* NOT: "bugün çalışıldıysa taşıma yok" kararı ÇAĞIRAN tarafta verilir
-     (görev listesi). Fonksiyon saf kalsın ki test edilebilsin. */
+  /* v137 — taşıma kararı artık burada: oturum tıklanarak tamamlandıysa
+     taşınmaz; başka hiçbir şey (o gün çalışmak dahil) taşımayı engellemez.
+     Fonksiyon saf kalsın ki test edilebilsin (prepTamamlanan state'ten okunur). */
   const bugunD = parseDay(todayStr());
   if (!bugunD) return cikti;
 
@@ -6873,6 +6935,10 @@ function kacirilanOturumlar() {
     return d0 && (d0 - bugunD) / 86400000 > 0;
   });
   if (!gecerli.length) return cikti;
+  /* v137 — sahte gün hesabı, sınavı geçmiş bir planın son oturumunu da
+     üretebilir (tam 3 gün kala son tekrar bugün çıkar). Taşıma yalnız
+     sınavı hâlâ geçmemiş planlardan yapılır. */
+  const gecerliIdler = gecerli.map(sv => sv.id || sv.kaynak);
 
   for (let g = 1; g <= KACIRILAN_PENCERE_GUN; g++) {
     const d = new Date(bugunD.getTime());
@@ -6892,12 +6958,20 @@ function kacirilanOturumlar() {
       todayStr = gercekBugun;
     }
     if (!oGun.length) continue;
-    /* O gün GERÇEKTEN çalışılmış mı? (tekrar kartı, konu tamamlama,
-       mini test, deneme/deneme kaydı). Çalışılmışsa taşımayız. */
-    if (oGunTarihindeCalismaVarMi(ds)) continue;
+    /* v137 — o gün başka şey çalışılmış olması oturumu "yapılmış" SAYMAZ
+       (eski kural buydu; 22.12 Biyoloji oturumu Matematik çalışıldığı için
+       kayboluyordu). Oturum yalnız tıklanarak tamamlanırsa (prepTamamlanan)
+       taşınmaz; aksi hâlde bugüne aktarılır. Anahtar biçimi
+       prepOturumAnahtari ile aynıdır (vm ile kesilen testlerde yardımcı
+       bulunmayabilir; bu yüzden biçim yerel üretilir). */
+    const biten = (state && state.prepTamamlanan) || {};
     oGun.forEach(x => {
+      if (gecerliIdler.indexOf(x.examId) < 0) return;
+      const anahtar = (x.examId || x.kaynak || "hazirlik") + "#" + (x.oturumSira || 1) + "@" + ds;
+      if (biten[anahtar]) return;
       cikti.push({
         date: ds, ders: x.ders, kaynak: x.kaynak, examId: x.examId,
+        oturumSira: x.oturumSira, anahtar: anahtar,
         konular: x.konular || [], gunGecti: g, aktarildi: true,
         etiket: "Kaçırıldı → bugüne aktarıldı (" + g + " gün önce)"
       });
@@ -7201,6 +7275,25 @@ function hazirlikPlani() {
           yeniSabit[onek + i] = k.ds;        // ilk atama bugünkü hesaptan yazılır
         });
       });
+      /* v137 — pencere kapanırken pinler SİLİNMEZ: kalan gün BITIS'e
+         inince üretilen oturum sayısı küçülür (son tekrar tek başına
+         kalır) ya da sıfırlanır; yalnız bu hesabın anahtarları yazılırsa
+         önceki oturumların pinleri yok olur ve kaçırılan hesabı geçmiş
+         oturumları bulamaz (görev son 3 günde yeniden kaybolur). Sınav
+         hâlâ listedeyse ve pencere kapandıysa (kalan <= BITIS) eski
+         anahtarlar korunur. Sınav silindiyse anahtar da gider; tarih
+         değişti + pencere açıksa eski anahtar yazılmaz (v134 aynen). */
+      try {
+        const gecerliSinav = {};
+        (sinavlar || []).forEach(sv => { if (sv && sv.id) gecerliSinav[sv.id] = sv.tarih; });
+        Object.keys(sabit).forEach(k => {
+          if (yeniSabit[k] !== undefined) return;
+          const eid = k.split("@")[0];
+          if (!gecerliSinav[eid]) return;
+          const kGun = Math.round((parseDay(gecerliSinav[eid]) - bugunD) / 86400000);
+          if (kGun <= HAZIRLIK_BITIS_GUN) yeniSabit[k] = sabit[k];
+        });
+      } catch (e) { /* taşıma opsiyonel; ana yazım yine olur */ }
       if (!_hazirlikSahteBugun) {
         try { localStorage.setItem(SABIT_ANAHTAR, JSON.stringify(yeniSabit)); } catch (e) { /* kota */ }
       }
@@ -7395,19 +7488,24 @@ function hazirlikPlaniKaydet(plan) {
     const p = state.plan;
     // Yalnız push'un ihtiyacı olan alanlar yazılır (konu DİZİSİ değil, hazır
     // metin): state şişmesin — kota daha önce dolmuştu.
-    const yeni = (Array.isArray(plan) ? plan : hazirlikPlani()).map(k => ({
-      date: k.date, ders: k.ders, kaynak: k.kaynak, gunOnce: k.gunOnce, bildirim: k.bildirim
-    }));
+    /* v137 — tıklanarak bitirilen oturum snapshot'a da girmez: sunucu
+       push'u tamamlanmış hazırlığı yeniden hatırlatmaz. */
+    const yeni = (Array.isArray(plan) ? plan : hazirlikPlani())
+      .filter(k => !(typeof prepOturumTamamMi === "function" && prepOturumTamamMi(prepOturumAnahtari(k))))
+      .map(k => ({
+        date: k.date, ders: k.ders, kaynak: k.kaynak, gunOnce: k.gunOnce, bildirim: k.bildirim
+      }));
     /* v136 — kaçırılan oturum snapshot'a BUGÜNÜN satırı olarak yazılır.
        Sunucu push'u (migration 0013) yalnız date=bugün satırlarını okur;
        dünden kalan oturumun satırı geçmişte kaldığı için hiç
-       hatırlatılamıyordu. Bugün çalışma yapıldıysa satır eklenmez
-       (görev listesiyle aynı kural). Metin sunucuda yalnız "bildirim"
-       alanından okunur; tarih bugüne yazılır, eski tarih satırı aynen
-       durur (sunucu onu seçmez). */
+       hatırlatılamıyordu. v137 — bugün çalışma yapıldıysa bile satır
+       eklenir; yalnız tıklanarak bitirilen oturum eklenmez (zaten
+       kacirilanOturumlar() filtresinden geçemez). Metin sunucuda yalnız
+       "bildirim" alanından okunur; tarih bugüne yazılır, eski tarih
+       satırı aynen durur (sunucu onu seçmez). */
     try {
       const bugun = todayStr();
-      if (!bugunCalismaVarMi() && typeof kacirilanOturumlar === "function") {
+      if (typeof kacirilanOturumlar === "function") {
         kacirilanOturumlar().forEach(k => {
           const exTarih = k.kaynak === "deneme" ? p.targetDate
             : (((p.schoolExams || []).filter(s => s.id === k.examId)[0] || {}).date);
@@ -8751,6 +8849,7 @@ document.addEventListener("DOMContentLoaded", function () {
       case "toggleCoach": toggleCoachPanel(); break;
       case "nav": navigate(el.dataset.page); break;
       // Görevler
+      case "prepTamamla": prepGorevTamamla(el.dataset.keys); break;   // v137 — hazırlık görevini tıklanan an bitir
       case "toggleTask": toggleTask(el.dataset.key); break;
       // Denemeler
       case "saveExam": saveExam(); break;

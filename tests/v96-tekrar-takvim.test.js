@@ -153,7 +153,9 @@ console.log("\n== 1) Konular sınavdan EN AZ 3 GÜN ÖNCE bitiyor ==");
     Object.values(plan.reduce((a, p) => { a[p.date] = (a[p.date] || 0) + 1; return a; }, {}))
       .every(n => n <= 2));
   ok("sınava 2 gün kala hazırlık oturumu üretilmez", F.hazirlikOturumSayisi(21, 2, "okul") === 0);
-  ok("sınava 3 gün kala da üretilmez (3 günden önce bitmeli)", F.hazirlikOturumSayisi(21, 3, "okul") === 0);
+  /* v137 — tam 3 gün kala yalnız SON TEKRAR üretilir (bugün): eskiden hiç
+     üretilmiyordu ve son oturum kendi günü gelince kayboluyordu. */
+  ok("tam 3 gün kala yalnız son tekrar (v137)", F.hazirlikOturumSayisi(21, 3, "okul") === 1);
   ok("gün seti sınavdan 3 günden yakına inmez", F.hazirlikGunSeti(7, 40).every(x => x >= 3),
     F.hazirlikGunSeti(7, 40).join(","));
 }

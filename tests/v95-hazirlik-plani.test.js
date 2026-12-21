@@ -206,7 +206,7 @@ console.log("\n== 5) Bildirim AYNI plandan üretiliyor (konu adıyla) ==");
   ok("plan state'e yazılıyor (push aynı metni görsün)",
     /state\.plan\.hazirlikPlani = yeni/.test(HTML) && /hazirlikPlaniKaydet\(\)/.test(HTML));
   ok("günlük görev listesi hazırlığı AYNI plandan alıyor",
-    /const bugunHazirlik = .*hazirlikPlani\(\)\.filter\(p => p\.date === todayStr\(\)\)/.test(HTML) &&
+    /const tumBugunHazirlik = .*hazirlikPlani\(\)\.filter\(p => p\.date === todayStr\(\)\)/.test(HTML) &&
     /tur: "hazirlik"/.test(HTML));
   ok("planlama kartı kaç oturum/hangi günler olduğunu gösteriyor",
     /Hazırlık: <b>' \+ oturumlar\.length \+ " oturum<\/b>/.test(HTML));
@@ -242,7 +242,10 @@ console.log("\n== 7) Kural görünür: gün seti yardımcıları ==");
 {
   ok("gün seti sınavdan 3 gün önceyle biter (v96)", F.hazirlikGunSeti(4, 30).indexOf(3) >= 0, F.hazirlikGunSeti(4, 30).join(","));
   ok("gün seti sınavdan 3 günden yakına inmez", F.hazirlikGunSeti(4, 30).every(x => x >= 3), F.hazirlikGunSeti(4, 30).join(","));
-  ok("sınava 3 günden az kaldıysa gün seti boş", F.hazirlikGunSeti(3, 3).length === 0, F.hazirlikGunSeti(3, 3).join(","));
+  /* v137 — tam 3 gün kaldıysa son tekrar BUGÜN üretilir (eskiden boştu ve
+     oturum kendi günü gelince kayboluyordu); 3'ten az kaldıysa boş. */
+  ok("tam 3 gün kaldıysa son tekrar bugün", F.hazirlikGunSeti(3, 3).join(",") === "3", F.hazirlikGunSeti(3, 3).join(","));
+  ok("sınava 3 günden az kaldıysa gün seti boş", F.hazirlikGunSeti(3, 2).length === 0, F.hazirlikGunSeti(3, 2).join(","));
   ok("oturum sayısı konu/3", F.hazirlikOturumSayisi(21, 55, "okul") === 7, F.hazirlikOturumSayisi(21, 55, "okul"));
   ok("oturum tavanı 8", F.hazirlikOturumSayisi(99, 55, "okul") === 8, F.hazirlikOturumSayisi(99, 55, "okul"));
   ok("gün tavanı 2 · oturum başına konu 3 · oturum tavanı 8 sabitleri dosyada",
