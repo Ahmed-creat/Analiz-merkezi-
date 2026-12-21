@@ -2413,12 +2413,44 @@ function getMemoryStrength(topicKey) {
   return clamp(Math.round(100 * Math.exp(-memoryDecayRate(mem) * d)), 0, 100);
 }
 
-// Sınava kalan gün
+/* v135 — SIRADAKİ SINAV: geçmiş deneme hedefi "0 gün"e kenetlenmez.
+   KULLANICI (21.12.2026): Deneme hedefi 20.12 idi, gün geçti. Uygulama hâlâ
+   "Sınava 0 gün kaldı: yeni konu başlatma kilitli; mevcut konularını tekrar
+   et" diyor ve konu başlatmayı engelliyordu — oysa Coğrafya sınavı
+   12.01.2027'de, 22 gün vardı.
+   ÖLÇÜM: daysLeftToExam() yalnız state.plan.targetDate'e bakıyor ve
+   Math.max(0, fark) ile geçmiş tarihi HER GÜN 0 döndürüyordu. 0 değeri
+   rejimi "<7 Gün (Son Hafta)"ya, kilit bandını ve completeStep/
+   completeTopic kapısını kalıcı "son hafta" durumuna kilitliyordu. Okul
+   sınavları hesaba hiç katılmıyordu.
+   KURAL: "sınava kalan gün" = bugünden ilerideki (geçmemiş) EN YAKIN sınav:
+   ana deneme ya da okul sınavı, hangisi yakınsa. Sınav günü 0'dır, ertesi
+   gün o sınav düşer. Hepsi geçmişse (ya da hiç sınav yoksa) null döner:
+   kilit de yok, son-hafta rejimi de. */
+function siradakiSinav() {
+  const bugunD = parseDay(todayStr());
+  if (!bugunD) return null;
+  const plan = (typeof state !== "undefined" && state && state.plan) || {};
+  const adaylar = [];
+  if (plan.targetDate) adaylar.push({ ad: "Deneme", tarih: plan.targetDate, kaynak: "deneme" });
+  (plan.schoolExams || []).forEach(se => {
+    if (se && se.date) adaylar.push({ ad: se.lesson || "Okul sınavı", tarih: se.date, kaynak: "okul" });
+  });
+  let en = null;
+  adaylar.forEach(a => {
+    const d = parseDay(a.tarih);
+    if (!d) return;
+    const gun = Math.round((d - bugunD) / 86400000);
+    if (gun < 0) return; // geçmiş sınav "kalan gün" değildir
+    if (!en || gun < en.gun) en = { gun: gun, tarih: a.tarih, ad: a.ad, kaynak: a.kaynak };
+  });
+  return en;
+}
+
+// Sınava kalan gün — sıradaki (geçmemiş) sınava göre; yoksa null
 function daysLeftToExam() {
-  if (!state.plan.targetDate) return null;
-  const target = parseDay(state.plan.targetDate);
-  if (!target) return null;
-  return Math.max(0, daysBetween(new Date(), target));
+  const y = siradakiSinav();
+  return y ? y.gun : null;
 }
 
 // Cepeda vd. (2008) %10-20 kuralı: İdeal aralık = max(1, round(KalanGün × 0.15))
@@ -2897,6 +2929,12 @@ function weeklyMomentum() {
   if (!state.plan.targetDate || !state.plan.targetNet || !st.series.length) return null;
   const dl = daysLeftToExam();
   if (dl === null) return null;
+  /* v135 — hedef günü geçtiyse geçmiş denemeye tempo hesaplanmaz. dl artık
+     SIRADAKİ sınava (okul sınavı olabilir) bakar; ivme ölçer ise ana deneme
+     hedefine özeldir. Karışırsa "geçmiş hedefe X gün kaldı" uydurulurdu. */
+  const hedefD = parseDay(state.plan.targetDate), bugunD = parseDay(todayStr());
+  const hedefGun = (hedefD && bugunD) ? Math.round((hedefD - bugunD) / 86400000) : null;
+  if (hedefGun === null || hedefGun <= 0) return null;
   /* v99 — KULLANICI (ekran görüntüsü): "İvme Ölçer +4.08 diyor, tekrarda
      ivme 3.5 diyor. Çelişmiyor mu?" Sebep: iki ayrı hesap vardı
      (ortalama net + yukarı yuvarlanmış hafta). Artık TEK hesap:
@@ -2904,12 +2942,12 @@ function weeklyMomentum() {
      denemeIvmesi() üretir; plan, kart ve üst mesaj hep onu gösterir. */
   const v = (typeof denemeIvmesi === "function") ? denemeIvmesi() : null;
   const sonNet = (v && v.sonNet != null) ? v.sonNet : st.last;
-  const gun = (v && v.kalanGun != null && v.kalanGun > 0) ? v.kalanGun : dl;
+  const gun = (v && v.kalanGun != null && v.kalanGun > 0) ? v.kalanGun : hedefGun;
   const weeks = Math.max(1, gun / 7);
   return {
     weekly: Math.round(((state.plan.targetNet - sonNet) / weeks) * 100) / 100,
     current: sonNet, avg: st.avg, target: state.plan.targetNet,
-    weeks: Math.round(weeks * 10) / 10, daysLeft: dl, kalanGun: gun
+    weeks: Math.round(weeks * 10) / 10, daysLeft: hedefGun, kalanGun: gun
   };
 }
 
@@ -6268,8 +6306,14 @@ function renderPlanning(container) {
 
   // §7: başlık solda + kompakt geri sayım sağ üst
   let html = '<div class="top-bar" style="margin-bottom:14px;"><h2 style="font-size:20px;font-weight:700;">' + icon("calendar-clock", 22, "vertical-align:middle;margin-right:6px;color:var(--brand-blue);") + " Planlama</h2>";
-  if (p.targetDate && dl !== null) {
-    html += '<div class="mini-count" data-countdown="' + attr(p.targetDate) + '"><span class="text-xs text-muted" style="letter-spacing:0.05em;">SINAVA KALAN</span><span class="mc-box"><b class="val days">0</b><i>GÜN</i></span><span class="mc-box"><b class="val hours">00</b><i>SAAT</i></span><span class="mc-box"><b class="val minutes">00</b><i>DAK</i></span><span class="mc-box"><b class="val seconds">00</b><i>SN</i></span></div>';
+  /* v135 — geri sayım SIRADAKİ sınava yapılır: ana deneme günü geçtiyse
+     sayaç sonsuza 0 göstermez; en yakın okul sınavına sayar. */
+  const siradaki = (typeof siradakiSinav === "function") ? siradakiSinav() : null;
+  if (siradaki) {
+    const etiket = siradaki.kaynak === "okul"
+      ? esc((siradaki.ad + " sınavına kalan").toLocaleUpperCase("tr-TR"))
+      : "SINAVA KALAN";
+    html += '<div class="mini-count" data-countdown="' + attr(siradaki.tarih) + '"><span class="text-xs text-muted" style="letter-spacing:0.05em;">' + etiket + '</span><span class="mc-box"><b class="val days">0</b><i>GÜN</i></span><span class="mc-box"><b class="val hours">00</b><i>SAAT</i></span><span class="mc-box"><b class="val minutes">00</b><i>DAK</i></span><span class="mc-box"><b class="val seconds">00</b><i>SN</i></span></div>';
   }
   html += "</div>";
 
@@ -6661,7 +6705,11 @@ function hazirlikGunSeti(n, kalanGun, kaynak) {
   // "her gün deneme hazırlığı" anlamsız olur. 30 gün ve daha yakınsa YARINDAN
   // başlar (boş gün kalmaz).
   const enErkenDeneme = Math.max(enGec, Math.min(kalan - 1, HAZIRLIK_DENEME_PENCERE));
-  const enErkenOkul = Math.max(enGec, Math.min(kalan - 1, Math.max(14, n + 1)));
+  /* v135 — pencere üst sınırı kodda 14 idi, yukarıdaki yorum 21 diyordu ve
+     test de "~3 hafta" (≤21) bekliyordu. Kullanıcı (21.12): Coğrafya sınavı
+     22 gün ötede, 7 konu için ilk oturum 29.12'ye (14 gün önceye) yazılmış;
+     "bugün başlamak istiyorum" dedi. Sınır yoruma çekildi: 21 gün. */
+  const enErkenOkul = Math.max(enGec, Math.min(kalan - 1, Math.max(21, n + 1)));
   const enErken = (kaynak === "okul") ? enErkenOkul : enErkenDeneme;
   const yayilim = Math.max(1, enErken - enGec);
   const set = [];
@@ -6731,6 +6779,8 @@ function denemeIvmeCumlesi(v) {
     return "Hedef " + v.hedef + " net · ilk denemeni ekle, haftalık ölçüm başlasın.";
   }
   if (v.sonNet == null) return "İvme için Denemelerim'e net gir.";
+  /* v135 — hedef tarihi geçmişse "tarih girilince" denmez (tarih var, geçti). */
+  if (v.kalanGun != null && v.kalanGun <= 0) return "Hedef tarihi geçti: son net " + v.sonNet + ". Yeni deneme hedefi belirleyince haftalık tempo yeniden hesaplanır.";
   if (v.gerekenIvme == null) return "Hedef " + v.hedef + " net · son net " + v.sonNet + " · hedef tarihi girilince haftalık tempo hesaplanır.";
   /* v99 — sade aritmetik: hedef − son net = kalan net; kalan gün ÷ 7 = hafta;
      kalan net ÷ hafta = haftada kaç net gerektiği. Aynı sayı İvme Ölçer'de,
@@ -7109,7 +7159,10 @@ function hazirlikPlani() {
         const dizi = gruplar[examId].slice().sort((a, b) => (a.ds < b.ds ? -1 : a.ds > b.ds ? 1 : 0));
         // Sınav tarihi + oturum SAYISI anahtarın parçası: tarih ya da oturum
         // sayısı değiştiyse eski pin uyuşmaz (yanlış oturuma gün taşınmaz).
-        const onek = examId + "@" + dizi[0].tarih + "/" + dizi.length + "#";
+        // v135 — "/p21" parçası: okul hazırlık penceresi 14→21 gün olunca eski
+        // günler (29.12 gibi) yeni hesaba yapışıp kalmasın diye anahtar
+        // sürümü de değişir; pinler BİR kez yeniden kurulur, sonra yine sabit.
+        const onek = examId + "@" + dizi[0].tarih + "/" + dizi.length + "/p21#";
         const eski = dizi.map((k, i) => sabit[onek + i]);
         const gecerli =
           eski.every(x => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x)) &&
@@ -7897,8 +7950,13 @@ function renderKnowledge(container) {
 
   let html = '<div class="top-bar" style="margin-bottom:16px;"><h2 style="font-size:20px;font-weight:700;">' + icon("graduation-cap", 22, "vertical-align:middle;margin-right:6px;color:var(--brand-blue);") + " Bilgi Bankası</h2></div>";
 
-  if (dl !== null && dl <= 7) {
-    html += '<div class="validation-msg" style="background:var(--semantic-warning-bg);color:var(--on-warning-bg);">' + icon("lock", 15) + " Sınava " + dl + " gün kaldı: yeni konu başlatma kilitli; mevcut konularını tekrar et.</div>";
+  /* v135 — bant SIRADAKİ sınava bakar ve adını söyler: geçmiş deneme hedefi
+     yüzünden "Sınava 0 gün" bandı çıkmaz; Coğrafya 22 gün ötedeyse bant hiç
+     çıkmaz, son 7 gündeyse ders adıyla çıkar. */
+  const siradakiBilgi = (typeof siradakiSinav === "function") ? siradakiSinav() : null;
+  if (siradakiBilgi && siradakiBilgi.gun <= 7) {
+    const onek = siradakiBilgi.kaynak === "okul" ? esc(siradakiBilgi.ad) + " sınavına " : "Sınava ";
+    html += '<div class="validation-msg" style="background:var(--semantic-warning-bg);color:var(--on-warning-bg);">' + icon("lock", 15) + " " + onek + siradakiBilgi.gun + " gün kaldı: yeni konu başlatma kilitli; mevcut konularını tekrar et.</div>";
   }
 
   html += '<div class="bento-grid" style="grid-template-columns:340px 1fr;"><div>';
