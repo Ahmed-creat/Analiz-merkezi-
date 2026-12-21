@@ -1376,6 +1376,14 @@
   // app-pwa.js konu eşlemesi yaptıktan sonra paneli tazeleyebilsin
   window.__bktUiTazele = scheduleUi;
   function install() {
+    // v138 — KÖK NEDEN: index.html'in kuyruğunda </html> sonrası yinelenen bir
+    // parça kalmıştı; tarayıcı oradaki <script> etiketlerini de çalıştırınca
+    // motor İKİ KEZ kuruluyordu. saveWrapped her IIFE kopyasında ayrı olduğu
+    // için koruma işe yaramıyordu: iki tıklama dinleyicisi "İleri"yi iki adım
+    // atlatıyor, öğrenci 1-3-5. soruları görüp 2 ve 4'ü "boş" sayıyordu.
+    // Kuyruk temizlendi; bu pencere düzeyi kilit ikinci bir emniyet kemeridir.
+    if (window.__bktKurulu) return;
+    window.__bktKurulu = true;
     if (saveWrapped) return;
     saveWrapped = true;
     initializeMotor(PARAM);

@@ -5102,7 +5102,7 @@ function gorevSatirHTML(g, secenek) {
   /* v137 — hazırlık görevinde "Bitti" düğmesi: tıklama = tamamlandı.
      Tıklanmazsa görev ertesi gün "aktarıldı" satırıyla geri gelir. */
   const tamamBtn = (g.tamamlaAnahtarlari && g.tamamlaAnahtarlari.length)
-    ? '<button class="btn btn-sm btn-ghost" data-act="prepTamamla" data-keys="' + attr(g.tamamlaAnahtarlari.join("|")) + '" style="min-height:34px;" title="Bu hazırlığı tamamlandı işaretle">' + icon("check", 12) + " Bitti</button> "
+    ? '<button class="btn btn-sm btn-primary" data-act="prepTamamla" data-keys="' + attr(g.tamamlaAnahtarlari.join("|")) + '" style="min-height:40px;font-weight:700;" title="Bu hazırlığı tamamlandı işaretle">' + icon("check", 13) + " Bitti</button> "
     : "";
   return '<div class="gorev-row ' + tur + (o.ok ? " ok" : "") + '">' +
     '<span class="gorev-ic">' + icon(g.icon || "circle", 17) + "</span>" +
@@ -6903,6 +6903,7 @@ function prepGorevTamamla(anahtarlar) {
     try {
       if (currentPage === "tasks") renderTasks(mc);
       else if (currentPage === "dashboard") renderDashboard(mc);
+      else if (currentPage === "planning" && typeof renderPlanning === "function") renderPlanning(mc);   // v138 — takvimden bitirince gün detayı da tazelenir
     } catch (e) { /* çizim hatası kaydı etkilemez */ }
   }
   if (window.lucide && lucide.createIcons) lucide.createIcons();
@@ -7590,7 +7591,10 @@ function calendarEventMap() {
       ders: k.ders, gunOnce: k.gunOnce, konular: k.konular, detay: k.detay,
       oturumSira: k.oturumSira, oturumToplam: k.oturumToplam, denemeBilgi: k.denemeBilgi,
       tekrar: !!k.tekrar, hataAdetleri: k.hataAdetleri,
-      son: !!k.son, tekOturum: !!k.tekOturum, sira: k.son ? 2.5 : 2
+      son: !!k.son, tekOturum: !!k.tekOturum, sira: k.son ? 2.5 : 2,
+      /* v138 — gün detayında ve ajandada "Bitti" düğmesi bu anahtarla çalışır
+         (kullanıcı: "Bitti düğmesini göremedim"). */
+      anahtar: (typeof prepOturumAnahtari === "function") ? prepOturumAnahtari(k) : ""
     });
   });
   /* 4b) v123 — KAÇIRILAN OTURUMLAR BUGÜNE TAŞINIR.
@@ -7608,7 +7612,8 @@ function calendarEventMap() {
       gunOnce: k.gunGecti, konular: k.konular,
       detay: (k.konular || []).map(x => splitKey(x).topic).join(" · ") +
         " — bu oturum " + k.gunGecti + " gün önce planlanmıştı, yapılmadı, bugüne aktarıldı.",
-      aktarildi: true, sira: 1.2 + i * 0.01
+      aktarildi: true, sira: 1.2 + i * 0.01,
+      anahtar: k.anahtar || ""   // v138 — takvimden de "Bitti" tıklanabilsin
     });
   });
   // 5) v96 — SINAV GECESİ / SABAHI: kendi rengiyle ayrı satır
@@ -7762,7 +7767,11 @@ function renderAgendaHTML(events) {
       ic += '<div class="aj-event" data-act="calDay" data-date="' + attr(ds) + '" style="' + renk(e) + '">' +
         saat +
         '<span class="aj-ad">' + esc(e.etiket || turAdi) + "</span>" +
-        '<span class="aj-tur">' + esc(turAdi) + "</span></div>";
+        '<span class="aj-tur">' + esc(turAdi) + "</span>" +
+        /* v138 — bugünün hazırlık satırında "Bitti" düğmesi ajandada da görünür */
+        (ds === bugun && e.tip === "hazirlik" && e.anahtar && !(typeof prepOturumTamamMi === "function" && prepOturumTamamMi(e.anahtar))
+          ? '<button type="button" class="btn btn-sm btn-primary" data-act="prepTamamla" data-keys="' + attr(e.anahtar) + '" style="min-height:36px;margin-left:6px;font-weight:700;">' + icon("check", 12) + " Bitti</button>"
+          : "") + "</div>";
     });
   });
   if (!gunSay) h += '<div class="empty-state" style="padding:14px;">' + icon("calendar-plus", 26) + "<div>Önümüzdeki 45 günde planlı tekrar/sınav yok. Konu tamamlayınca tekrar günleri burada belirir.</div></div>";
@@ -7853,7 +7862,14 @@ function renderCalDetailHTML(events) {
         (denemeMi && e.denemeBilgi ? '<div class="text-xs" style="margin-top:4px;color:var(--brand-blue);font-weight:600;">' + esc(e.denemeBilgi) + "</div>" : "") +
         (konular.length ? konuListesi((e.son ? (denemeMi ? "Son tekrar edilecek konular" : "Son tekrar konuları")
           : (e.tekrar ? "Tekrar edilecek konular" : "Çalışılacak konular")) + " (" + konular.length + "):",
-          konular, denemeMi ? e.hataAdetleri : null) : "") + "</div>";
+          konular, denemeMi ? e.hataAdetleri : null) : "") +
+        /* v138 — BUGÜNÜN oturumunda "Bitti" düğmesi takvim gün detayında da
+           görünür (kullanıcı düğmeyi bulamıyordu). Tıklanınca oturum
+           tamamlanmış sayılır; ertesi gün "aktarıldı" olarak gelmez. */
+        (ds === todayStr() && e.anahtar ? (prepOturumTamamMi(e.anahtar)
+          ? '<div class="text-xs" style="margin-top:8px;color:var(--semantic-success);font-weight:700;">✓ Bu oturum tamamlandı işaretlendi.</div>'
+          : '<button type="button" class="btn btn-primary" data-act="prepTamamla" data-keys="' + attr(e.anahtar) + '" style="min-height:44px;margin-top:8px;">' + icon("check", 14) + " Bitti — tamamlandı işaretle</button>")
+          : "") + "</div>";
     }
     if (e.tip === "gece" || e.tip === "sabah") {
       // v96 — sınav gecesi / sınav sabahı: kısa çalışma, kendi rengiyle.
@@ -9015,18 +9031,6 @@ document.addEventListener("DOMContentLoaded", function () {
 <script src="okz-tde.js"></script>
 <script src="konu-anahtar.js"></script>
 <script src="havuz-bul.js"></script>
-<!-- BKT motoru: yeterlilik/tekrar hesabı, havuz→soru akışı, flashcard, ilişki grafı.
-     window.AnalizBKT API'sini kurar; kendi IIFE'sinde çalışır, sayfayı düşürmez. -->
-<script src="bkt-engine.js" defer></script>
-<script src="kart.js" defer></script>
-<!-- v102 — KOÇLUK MOTORU: sınav tarihi / hedef net / deneme netleri ve hata
-     nedenleri TEK yerden okunur; panel ile sohbet aynı sayıyı gösterir. -->
-<script src="koc.js"></script>
-<script src="mesaj.js"></script>
-<script type="module" src="app-pwa.js"></script>
-</body>
-</html>
--bul.js"></script>
 <!-- BKT motoru: yeterlilik/tekrar hesabı, havuz→soru akışı, flashcard, ilişki grafı.
      window.AnalizBKT API'sini kurar; kendi IIFE'sinde çalışır, sayfayı düşürmez. -->
 <script src="bkt-engine.js" defer></script>
