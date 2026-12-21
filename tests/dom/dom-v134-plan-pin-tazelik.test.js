@@ -173,7 +173,7 @@ try {
     const anahtarlar = Object.keys(pin);
     ok("pin anahtarı var", anahtarlar.length > 0);
     ok("anahtar sınav tarihini taşıyor", /@2026-12-20/.test(anahtarlar[0]), anahtarlar[0]);
-    ok("anahtar oturum sayısını taşıyor", /\/\d+#/.test(anahtarlar[0]), anahtarlar[0]);
+    ok("anahtar oturum sayısını taşıyor", /\/\d+\/p21#/.test(anahtarlar[0]), anahtarlar[0]);
     ok("bayat anahtar diske yazılmıyor (yalnız geçerli günler)",
       anahtarlar.every(a => pin[a] >= "2026-11-30"),
       JSON.stringify(pin));
