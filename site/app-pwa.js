@@ -1,4 +1,4 @@
-const PWA_SURUM = "v135-gecen-deneme";
+const PWA_SURUM = "v136-kacirilan-gorev";
 /* G-12 — Ayarlar altındaki "Sürüm 5.1" ELLE yazılıydı ve yayın sürümünden
    kopmuştu (v78 yayında ama ekranda 5.1). Etiket artık PWA_SURUM'dan gelir. */
 function surumEtiketiYaz() {
