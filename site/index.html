@@ -3457,6 +3457,26 @@ function processDueNotifications() {
       notifyBrowser("Analiz Merkezi: " + m.title, m.body);
     }
   }
+  // 6d) v136 — KAÇIRILAN OTURUM bildirimi: dünden kalan hazırlık bugüne
+  // aktarıldıysa uygulama bunu söyler (eskiden görev sessizce kayboluyordu;
+  // hatırlatma da yalnız "bugün" satırına baktığı için hiç gelmiyordu).
+  // addNotification aynı gün tekilleştirir; notifyBrowser ayrıca çağrılmaz
+  // (yerel sistem bildirimi addNotification içinden, tekilleştirilerek gider).
+  if (!bugunCalismaVarMi() && typeof kacirilanOturumlar === "function") {
+    const kac = kacirilanOturumlar();
+    if (kac.length) {
+      const k0 = kac[0];
+      const adlar = (k0.konular || []).slice(0, 3).map(x => splitKey(x).topic).join(", ");
+      addNotification({
+        title: "Kaçırılan oturum aktarıldı: " + k0.ders,
+        body: (k0.gunGecti > 1 ? k0.gunGecti + " gün önceydi. " : "Dün yapılmadı. ") +
+          (adlar ? adlar + ((k0.konular || []).length > 3 ? " +" + (k0.konular.length - 3) : "") + ". " : "") +
+          "Bugünün görevlerine eklendi.",
+        kind: "prep",
+        topicKey: "prepAktarildi@" + (k0.examId || k0.ders) + "@" + k0.date
+      });
+    }
+  }
   // 6c) v96 — SINAV GECESİ / SABAHI bildirimi (kullanıcı: "sınav gecesi
   // sabah hangi sınav varsa çalışmalı"). Takvimle aynı kaynaktan.
   sinavYakinlari().filter(p => p.date === bugun).slice(0, 2).forEach(p => {
@@ -7130,7 +7150,16 @@ function hazirlikPlani() {
      silinmez — o günün kaydı olarak kalır (kaçırılan oturum ayrıca
      "bugüne aktarıldı" satırıyla görünür). */
   try {
-    if (!_hazirlikSahteBugun) {
+    /* v136 — pinler GEÇMİŞ hesapta da UYGULANIR, yalnız YAZILMAZ.
+       KULLANICI (21.12): "Bugün Biyoloji hazırlığı var, güne geçtiği anda o
+       görev yok oluyor."
+       ÖLÇÜM: kacirilanOturumlar() geçmiş günü "bugün" yapıp planı yeniden
+       kuruyordu; pin bloğu tamamen atlanınca oturum günleri o güne göre
+       KAYIYORDU (23'üne pinli oturum, 24'ü yeniden hesabında 24'üne
+       çıkıyordu) → kaçırılan hiç bulunamıyor, görev ertesi gün listeden
+       siliniyordu. Artık geçmiş hesap da pinleri okur/uygular; diske yazma
+       yalnız gerçek günde olur (sahte gün pin ÜRETMEZ). */
+    {
       /* NOT: sabitleme state'te DEĞİL, ayrı anahtarda tutulur. Çıkışta state
          sıfırlanıp localStorage temizlenince bu anahtar da silinir; aksi hâlde
          saveState() çıkıştan sonra boş kaydı geri yazıyordu (v51 çıkış testi). */
@@ -7172,7 +7201,9 @@ function hazirlikPlani() {
           yeniSabit[onek + i] = k.ds;        // ilk atama bugünkü hesaptan yazılır
         });
       });
-      try { localStorage.setItem(SABIT_ANAHTAR, JSON.stringify(yeniSabit)); } catch (e) { /* kota */ }
+      if (!_hazirlikSahteBugun) {
+        try { localStorage.setItem(SABIT_ANAHTAR, JSON.stringify(yeniSabit)); } catch (e) { /* kota */ }
+      }
     }
   } catch (e) { /* sabitleme başarısızsa eski davranış */ }
 
@@ -7367,6 +7398,29 @@ function hazirlikPlaniKaydet(plan) {
     const yeni = (Array.isArray(plan) ? plan : hazirlikPlani()).map(k => ({
       date: k.date, ders: k.ders, kaynak: k.kaynak, gunOnce: k.gunOnce, bildirim: k.bildirim
     }));
+    /* v136 — kaçırılan oturum snapshot'a BUGÜNÜN satırı olarak yazılır.
+       Sunucu push'u (migration 0013) yalnız date=bugün satırlarını okur;
+       dünden kalan oturumun satırı geçmişte kaldığı için hiç
+       hatırlatılamıyordu. Bugün çalışma yapıldıysa satır eklenmez
+       (görev listesiyle aynı kural). Metin sunucuda yalnız "bildirim"
+       alanından okunur; tarih bugüne yazılır, eski tarih satırı aynen
+       durur (sunucu onu seçmez). */
+    try {
+      const bugun = todayStr();
+      if (!bugunCalismaVarMi() && typeof kacirilanOturumlar === "function") {
+        kacirilanOturumlar().forEach(k => {
+          const exTarih = k.kaynak === "deneme" ? p.targetDate
+            : (((p.schoolExams || []).filter(s => s.id === k.examId)[0] || {}).date);
+          const go = exTarih ? Math.round((parseDay(exTarih) - parseDay(bugun)) / 86400000) : null;
+          const adlar = (k.konular || []).slice(0, 2).map(x => splitKey(x).topic).join(", ");
+          yeni.push({
+            date: bugun, ders: k.ders, kaynak: k.kaynak, gunOnce: go,
+            bildirim: "Aktarıldı: " + k.ders + " hazırlığı" +
+              (k.konular && k.konular.length ? " (" + k.konular.length + " konu" + (adlar ? ": " + adlar : "") + ")" : "")
+          });
+        });
+      }
+    } catch (e) { /* taşıma satırı opsiyonel; ana snapshot yine yazılır */ }
     const eski = JSON.stringify(p.hazirlikPlani || []);
     if (JSON.stringify(yeni) === eski) return false;
     state.plan.hazirlikPlani = yeni;
@@ -8862,6 +8916,18 @@ document.addEventListener("DOMContentLoaded", function () {
 <script src="okz-tde.js"></script>
 <script src="konu-anahtar.js"></script>
 <script src="havuz-bul.js"></script>
+<!-- BKT motoru: yeterlilik/tekrar hesabı, havuz→soru akışı, flashcard, ilişki grafı.
+     window.AnalizBKT API'sini kurar; kendi IIFE'sinde çalışır, sayfayı düşürmez. -->
+<script src="bkt-engine.js" defer></script>
+<script src="kart.js" defer></script>
+<!-- v102 — KOÇLUK MOTORU: sınav tarihi / hedef net / deneme netleri ve hata
+     nedenleri TEK yerden okunur; panel ile sohbet aynı sayıyı gösterir. -->
+<script src="koc.js"></script>
+<script src="mesaj.js"></script>
+<script type="module" src="app-pwa.js"></script>
+</body>
+</html>
+-bul.js"></script>
 <!-- BKT motoru: yeterlilik/tekrar hesabı, havuz→soru akışı, flashcard, ilişki grafı.
      window.AnalizBKT API'sini kurar; kendi IIFE'sinde çalışır, sayfayı düşürmez. -->
 <script src="bkt-engine.js" defer></script>
