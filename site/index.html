@@ -1989,6 +1989,14 @@ function daysSince(dateStr) {
   return Math.max(0, Math.floor((new Date() - d) / 86400000)); // kısmi gün sayılmaz
 }
 
+/* v139 — Zaman damgasını YEREL gün metnine çevirir. Eskiden
+   String(ts).slice(0,10) UTC günü alıyordu; Türkiye'de gece 00:00–03:00
+   arasında tamamlanan iş "dün" sayılıyordu. */
+function yerelGunStr(ham) {
+  const d = parseDay(ham);
+  return d ? toDayStr(d) : "";
+}
+
 function fmtDate(str) {
   const d = parseDay(str); if (!d) return "-";
   return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear();
@@ -2497,15 +2505,58 @@ function scheduleReviews(topicKey) {
     const dt = new Date(base); dt.setDate(dt.getDate() + REVIEW_BAKIM_GUN);
     mem.schedule[REVIEW_BAKIM_GUN] = toDayStr(dt);
   } else {
+    /* v139 — KÖK NEDEN (kullanıcı: "Konuyu şimdi çalıştım, yarın 1. ve 7. gün
+       tekrarı, sonraki gün 14. gün tekrarı var — nasıl oluyor bu?"):
+       Cepeda sıkıştırması basamakları aynı güne yığıyordu. Sınav 14 gün
+       uzaktayken (iv=2): 1→+1, 7→+1, 14→+2, 3→+3, 28→+4 oluyor; takvimde
+       "yarın 7. gün tekrarı" beliriyor, sıralama da bozuluyordu (3. gün,
+       7. günden SONRA geliyordu). Canlı kayıtta ölçüldü: Coğrafya 3.2'de
+       schedule {1:23.12, 3:25.12, 7:23.12, 14:24.12, 28:26.12} yazıyordu.
+       Düzeltme: sıkışmış günler katı artan olmalı — her basamak bir
+       öncekinden en az 1 gün sonra ve kendi gününden geç olamaz. */
+    let oncekiEff = 0;
     REVIEW_DAYS.slice(adim).forEach(day => {
       // Sınav yakınsa Cepeda oranıyla aralıklar otomatik sıklaşır
       let effDay = day;
       if (dl !== null && iv !== null && day > iv * 2) effDay = Math.max(1, Math.round(day * (iv / 14)));
+      if (effDay > day) effDay = day;
+      if (effDay <= oncekiEff) effDay = oncekiEff + 1;
+      oncekiEff = effDay;
       const dt = new Date(base); dt.setDate(dt.getDate() + effDay);
       mem.schedule[day] = toDayStr(dt);
     });
   }
   saveState();
+}
+
+/* v139 — BİR KEZ çalışan onarım: eski (bozuk sıkıştırmayla yazılmış)
+   takvimler düzeltilir. Basamak sırası korunur; aynı güne düşen ya da
+   sırası bozulan basamak, bir öncekinden 1 gün sonraya kaydırılır.
+   Tarihler geriye çekilmez (geçmişte kalan basamak "vadesi geldi" olarak
+   kalır). scheduleReviews yalnız tamamlama/tekrar anında yeniden
+   kurulduğu için eski kayıtlar ancak böyle onarılabilir. */
+function scheduleTakvimDuzelt() {
+  if (!state || !state.memory || state._v139TekrarDuzeltme) return;
+  let degisti = false;
+  Object.keys(state.memory).forEach(key => {
+    const mem = state.memory[key];
+    if (!mem || !mem.schedule) return;
+    const gunler = Object.keys(mem.schedule).map(Number).filter(n => isFinite(n)).sort((a, b) => a - b);
+    let onceki = null;
+    gunler.forEach(gun => {
+      const d = parseDay(mem.schedule[gun]);
+      if (!d) return;
+      let t = d.getTime();
+      if (onceki !== null && t <= onceki) {
+        const nd = new Date(onceki); nd.setDate(nd.getDate() + 1); t = nd.getTime();
+      }
+      const yeni = toDayStr(new Date(t));
+      if (yeni !== mem.schedule[gun]) { mem.schedule[gun] = yeni; degisti = true; }
+      onceki = t;
+    });
+  });
+  state._v139TekrarDuzeltme = true;
+  if (degisti) saveState();
 }
 
 function toDayStr(d) {
@@ -2692,7 +2743,7 @@ function getAllTopicKeys() {
 function topicLearnedAfter(key, logDate) {
   const mem = state.memory[key];
   if (!mem || !mem.completedAt) return false;
-  const done = parseDay(mem.completedAt.split("T")[0]);
+  const done = parseDay(mem.completedAt);   // v139 — UTC dilimi değil, yerel gün
   const ld = logDate ? parseDay(logDate) : null;
   // Konu "öğrenildi" kabul edilir ve tamamlama gününden ÖNCEKİ hatalar listeden düşer.
   // Tamamlama günü ve sonrasındaki yeni hatalar konuyu listeye GERİ GETİRİR.
@@ -4893,7 +4944,7 @@ function bugunCalismaVarMi() {
   const tp = state.topics || {};
   for (const k of Object.keys(tp)) {
     const x = tp[k] || {};
-    if (x.completedAt && String(x.completedAt).slice(0, 10) === t) return true;
+    if (x.completedAt && yerelGunStr(x.completedAt) === t) return true;   // v139 — yerel gün
     if (x.son_adim_tarihi === t) return true;
   }
   const mts = state.mini_test_sessions || {};
@@ -4901,7 +4952,7 @@ function bugunCalismaVarMi() {
   const tk = state.tekrarKartlari || {};
   for (const k of Object.keys(tk)) { const x = tk[k]; if (x && x.tamamlandi === t) return true; }
   const mem = state.memory || {};
-  for (const k of Object.keys(mem)) { const m = mem[k]; if (m && m.lastReview && String(m.lastReview).slice(0, 10) === t) return true; }
+  for (const k of Object.keys(mem)) { const m = mem[k]; if (m && m.lastReview && yerelGunStr(m.lastReview) === t) return true; }   // v139 — yerel gün
   if ((state.exams || []).some(e => String(e.date || "").slice(0, 10) === t)) return true;
   if ((state.questions || []).some(q => String(q.date || "").slice(0, 10) === t)) return true;
   return false;
@@ -6991,7 +7042,7 @@ function oGunTarihindeCalismaVarMi(gun) {
   const tp = state.topics || {};
   for (const k of Object.keys(tp)) {
     const x = tp[k] || {};
-    if (x.completedAt && String(x.completedAt).slice(0, 10) === t) return true;
+    if (x.completedAt && yerelGunStr(x.completedAt) === t) return true;   // v139 — yerel gün
     if (x.son_adim_tarihi === t) return true;
   }
   const mts = state.mini_test_sessions || {};
@@ -6999,7 +7050,7 @@ function oGunTarihindeCalismaVarMi(gun) {
   const tk = state.tekrarKartlari || {};
   for (const k of Object.keys(tk)) { const x = tk[k]; if (x && x.tamamlandi === t) return true; }
   const mem = state.memory || {};
-  for (const k of Object.keys(mem)) { const m = mem[k]; if (m && m.lastReview && String(m.lastReview).slice(0, 10) === t) return true; }
+  for (const k of Object.keys(mem)) { const m = mem[k]; if (m && m.lastReview && yerelGunStr(m.lastReview) === t) return true; }   // v139 — yerel gün
   if ((state.exams || []).some(e => String(e.date || "").slice(0, 10) === t)) return true;
   if ((state.questions || []).some(q => String(q.date || "").slice(0, 10) === t)) return true;
   return false;
@@ -8994,6 +9045,8 @@ document.addEventListener("DOMContentLoaded", function () {
   // v132 — izin değişimini izle: kullanıcı Ayarlar'dan izin verip dönünce
   // uygulama bunu ANINDA görsün (sayfa yenilemek zorunda kalmasın).
   try { bildirimIzniIzle(); } catch (e) { /* */ }
+  // v139 — bozuk sıkıştırmayla yazılmış eski tekrar takvimleri bir kez onarılır
+  try { scheduleTakvimDuzelt(); } catch (e) { /* */ }
   // Bildirim motoru: açılışta + dakikalık kontrol (tekrar saatleri, kritik hafıza)
   processDueNotifications();
   setInterval(processDueNotifications, 60000);

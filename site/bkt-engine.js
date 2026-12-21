@@ -59,7 +59,14 @@
     ONARIM: "Bu konuyu yeniden çalışalım"
   };
   const GRAPH_PATH = "content/iliski_grafi.json";
-  const TODAY = () => (typeof todayStr === "function" ? todayStr() : new Date().toISOString().slice(0, 10));
+  // v139 — YEREL gün biçimi. Eskiden yedek `toISOString().slice(0,10)` UTC
+  // günü veriyordu; Türkiye (UTC+3) gece yarısından sonra yerel günden
+  // bir gün geride kalıyordu. Ana sayfa todayStr() zaten yerel — yedek de öyle olmalı.
+  function yerelGun(d) {
+    const p = n => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  const TODAY = () => (typeof todayStr === "function" ? todayStr() : yerelGun(new Date()));
   let graphPromise = null;
   let graph = null;
   let saveWrapped = false;
@@ -754,7 +761,11 @@
   const REVIEW_LADDER = Object.freeze([1, 3, 7, 14, 28]);
   function addDays(date, days) {
     const d = new Date(dateValue(date) || Date.now()); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + Number(days));
-    return d.toISOString().slice(0, 10);
+    // v139 — YEREL gün yazılır. Eskiden toISOString() dilimi UTC günü
+    // veriyordu: yerel gece yarısı UTC'de bir önceki gün olduğu için
+    // addDays(x, 0) Türkiye'de x-1 dönüyordu (precheck/öğrenme testleri
+    // bir gün erken "vadesi geldi" sayılıyordu).
+    return yerelGun(d);
   }
   function daysBetween(a, b) { return Math.floor((dateValue(b) - dateValue(a)) / 86400000); }
   function poolLogFor(s, poolId, questionId) {

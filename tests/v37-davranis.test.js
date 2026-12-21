@@ -86,8 +86,10 @@ function agenda(state, bugun) {
 }
 
 function calisma(state, bugun) {
-  const g = new Function("state", "todayStr", fnCikar("bugunCalismaVarMi") + "\nreturn bugunCalismaVarMi();");
-  return g(state, () => bugun || BUGUN);
+  // v139 — bugunCalismaVarMi artık yerelGunStr kullanıyor (yerel gün karşılaştırması)
+  const g = new Function("state", "todayStr", "parseDay", "toDayStr",
+    fnCikar("yerelGunStr") + "\n" + fnCikar("bugunCalismaVarMi") + "\nreturn bugunCalismaVarMi();");
+  return g(state, () => bugun || BUGUN, parseDay, toDayStr);
 }
 
 (async () => {

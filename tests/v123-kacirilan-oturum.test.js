@@ -41,7 +41,7 @@ function fnCikar(ad) {
 }
 
 /* ---------- ortak yardımcılar (index.html'den gerçek olanlar) ---------- */
-const YARDIMCI = ["todayStr", "parseDay", "toDayStr", "splitKey"].map(fnCikar).join("\n\n");
+const YARDIMCI = ["todayStr", "parseDay", "toDayStr", "yerelGunStr", "splitKey"].map(fnCikar).join("\n\n");   // v139 — yerelGunStr eklendi
 const KACIRILAN = fnCikar("kacirilanOturumlar");
 const OGUN = fnCikar("oGunTarihindeCalismaVarMi");
 const HAZIRLIK = fnCikar("hazirlikPlani");
