@@ -2,7 +2,7 @@
    AĞ ÖNCELİKLİ: çevrimiçiyse hep GÜNCEL dosya sunulur (yayınladığın
    güncelleme anında gelir), çevrimdışiyse önbellek. Sürüm damgası
    build_pwa.py ile otomatik artar (1789801981 yerine zaman damgası). */
-const CACHE = "analiz-merkezi-v-20261027-v139-tekrar-takvimi";
+const CACHE = "analiz-merkezi-v-20261027-v140-tekrar-capasi";
 const ASSETS = [
   "./index.html",
   "./gizlilik.html",   // v114 — aydınlatma metni (KVKK m.10)

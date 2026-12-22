@@ -76,6 +76,7 @@ const KAYNAK = [
   sabitKes("MEMORY_DECAY_SLOWDOWN"),
   sabitKes("MEMORY_DECAY_FLOOR"),
   fonksiyonKes("toDayStr"),
+  fonksiyonKes("yerelGunStr"),   // v140 — scheduleReviews artık çapayı yerelGunStr ile okuyor
   fonksiyonKes("tekrarAdimi"),
   fonksiyonKes("idealReviewInterval"),
   fonksiyonKes("scheduleReviews"),
