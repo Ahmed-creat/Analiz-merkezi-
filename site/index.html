@@ -2492,71 +2492,52 @@ function tekrarAdimi(mem) {
 }
 
 // Konu tamamlandığında kalan basamaklar için hatırlatıcı kur (1-3-7-14-28)
+/* v140 — ÇAPA MODELİ (kullanıcı: "Çalışılan günü kaydet, sonra ondan
+   1, 3, 7, 14, 28 günlere ekle — işte bu kadar.").
+   Eski model iki kez bozuldu: Cepeda sıkıştırması basamakları aynı güne
+   yığdı (v139 öncesi: yarın "7. gün tekrarı"), ardından gelen "katı
+   artan" yaması 7. günü 4. güne çekti (v139). İkisi de saçmaydı.
+   Artık sıkıştırma da kaydırma da YOK:
+   - Çapa = konunun çalışılıp bitirildiği gün (completedAt'ın yerel günü).
+   - Tekrarlar: çapa + 1, +3, +7, +14, +28 — birebir, etiket = gerçek ofset.
+   - Tekrar yapıldıkça yalnız basamak (step) ilerler; tarihler çapadan
+     yeniden yazılır, LATE yapılan tekrar sonraki basamakları kaydırmaz
+     (vadesi geçen basamak "vadesi geldi" olarak kalır).
+   - Merdiven bitince bakım: son tekrardan 28 gün sonra (takvim boş kalmaz). */
 function scheduleReviews(topicKey) {
   const mem = state.memory[topicKey];
   if (!mem) return;
-  const base = new Date(); base.setHours(0, 0, 0, 0);
-  const dl = daysLeftToExam();
-  const iv = idealReviewInterval();
   const adim = tekrarAdimi(mem);
+  const capaStr = yerelGunStr(mem.completedAt) || todayStr();
   mem.schedule = {};
   if (adim >= REVIEW_DAYS.length) {
-    // Merdiven bitti → bakım döngüsü (tekrar takvimi boş kalmaz).
-    const dt = new Date(base); dt.setDate(dt.getDate() + REVIEW_BAKIM_GUN);
+    // Merdiven bitti → bakım döngüsü: son tekrardan (yoksa çapadan) 28 gün sonra.
+    const baz = parseDay(yerelGunStr(mem.lastReview) || capaStr) || parseDay(capaStr);
+    const dt = new Date(baz); dt.setDate(dt.getDate() + REVIEW_BAKIM_GUN);
     mem.schedule[REVIEW_BAKIM_GUN] = toDayStr(dt);
   } else {
-    /* v139 — KÖK NEDEN (kullanıcı: "Konuyu şimdi çalıştım, yarın 1. ve 7. gün
-       tekrarı, sonraki gün 14. gün tekrarı var — nasıl oluyor bu?"):
-       Cepeda sıkıştırması basamakları aynı güne yığıyordu. Sınav 14 gün
-       uzaktayken (iv=2): 1→+1, 7→+1, 14→+2, 3→+3, 28→+4 oluyor; takvimde
-       "yarın 7. gün tekrarı" beliriyor, sıralama da bozuluyordu (3. gün,
-       7. günden SONRA geliyordu). Canlı kayıtta ölçüldü: Coğrafya 3.2'de
-       schedule {1:23.12, 3:25.12, 7:23.12, 14:24.12, 28:26.12} yazıyordu.
-       Düzeltme: sıkışmış günler katı artan olmalı — her basamak bir
-       öncekinden en az 1 gün sonra ve kendi gününden geç olamaz. */
-    let oncekiEff = 0;
+    const capa = parseDay(capaStr);
     REVIEW_DAYS.slice(adim).forEach(day => {
-      // Sınav yakınsa Cepeda oranıyla aralıklar otomatik sıklaşır
-      let effDay = day;
-      if (dl !== null && iv !== null && day > iv * 2) effDay = Math.max(1, Math.round(day * (iv / 14)));
-      if (effDay > day) effDay = day;
-      if (effDay <= oncekiEff) effDay = oncekiEff + 1;
-      oncekiEff = effDay;
-      const dt = new Date(base); dt.setDate(dt.getDate() + effDay);
+      const dt = new Date(capa); dt.setDate(dt.getDate() + day);
       mem.schedule[day] = toDayStr(dt);
     });
   }
   saveState();
 }
 
-/* v139 — BİR KEZ çalışan onarım: eski (bozuk sıkıştırmayla yazılmış)
-   takvimler düzeltilir. Basamak sırası korunur; aynı güne düşen ya da
-   sırası bozulan basamak, bir öncekinden 1 gün sonraya kaydırılır.
-   Tarihler geriye çekilmez (geçmişte kalan basamak "vadesi geldi" olarak
-   kalır). scheduleReviews yalnız tamamlama/tekrar anında yeniden
-   kurulduğu için eski kayıtlar ancak böyle onarılabilir. */
-function scheduleTakvimDuzelt() {
-  if (!state || !state.memory || state._v139TekrarDuzeltme) return;
-  let degisti = false;
+/* v140 — BİR KEZ çalışan onarım: eski takvimler (sıkıştırmalı ya da
+   "katı artan" yamalı) çapa modeliyle ÇAPADAN yeniden yazılır:
+   çalışıldığı gün + kalan basamaklar 1/3/7/14/28 birebir. Eski tarih
+   hesabının hiçbiri korunmaz; çapa = completedAt'ın yerel günü. */
+function scheduleCapasiDuzelt() {
+  if (!state || !state.memory || state._v140TekrarCapasi) return;
   Object.keys(state.memory).forEach(key => {
     const mem = state.memory[key];
-    if (!mem || !mem.schedule) return;
-    const gunler = Object.keys(mem.schedule).map(Number).filter(n => isFinite(n)).sort((a, b) => a - b);
-    let onceki = null;
-    gunler.forEach(gun => {
-      const d = parseDay(mem.schedule[gun]);
-      if (!d) return;
-      let t = d.getTime();
-      if (onceki !== null && t <= onceki) {
-        const nd = new Date(onceki); nd.setDate(nd.getDate() + 1); t = nd.getTime();
-      }
-      const yeni = toDayStr(new Date(t));
-      if (yeni !== mem.schedule[gun]) { mem.schedule[gun] = yeni; degisti = true; }
-      onceki = t;
-    });
+    if (!mem || !mem.completedAt) return;
+    scheduleReviews(key);   // çapa modeliyle yeniden kurar (+ saveState)
   });
-  state._v139TekrarDuzeltme = true;
-  if (degisti) saveState();
+  state._v140TekrarCapasi = true;
+  saveState();
 }
 
 function toDayStr(d) {
@@ -9045,8 +9026,8 @@ document.addEventListener("DOMContentLoaded", function () {
   // v132 — izin değişimini izle: kullanıcı Ayarlar'dan izin verip dönünce
   // uygulama bunu ANINDA görsün (sayfa yenilemek zorunda kalmasın).
   try { bildirimIzniIzle(); } catch (e) { /* */ }
-  // v139 — bozuk sıkıştırmayla yazılmış eski tekrar takvimleri bir kez onarılır
-  try { scheduleTakvimDuzelt(); } catch (e) { /* */ }
+  // v140 — eski tekrar takvimleri çapa modeliyle bir kez yeniden yazılır
+  try { scheduleCapasiDuzelt(); } catch (e) { /* */ }
   // Bildirim motoru: açılışta + dakikalık kontrol (tekrar saatleri, kritik hafıza)
   processDueNotifications();
   setInterval(processDueNotifications, 60000);
